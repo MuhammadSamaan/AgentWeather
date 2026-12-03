@@ -2,4 +2,4 @@ requests
 pandas
 numpy
 python-dotenv
-hopsworks==5.2.3
+hopsworks[python]==5.2.3
