@@ -1,3 +1,4 @@
+import time
 import requests
 import pandas as pd
 
@@ -16,8 +17,11 @@ def _chunks(start, end, days=90):
         s = c_end + pd.Timedelta(days=1)
 
 
-def _get_hourly(url, variables, start, end):
-    """Ek API call: ek tukre ka hourly data table me."""
+def _get_hourly(url, variables, start, end, retries=4, timeout=120):
+    """Request one chunk of hourly data and return it as a DataFrame (UTC timestamps).
+
+    Retries with an increasing wait because the free API occasionally times out.
+    """
     params = {
         "latitude": LAT,
         "longitude": LON,
@@ -26,9 +30,18 @@ def _get_hourly(url, variables, start, end):
         "end_date": end,
         "timezone": TIMEZONE,
     }
-    r = requests.get(url, params=params, timeout=60)
-    r.raise_for_status()
-    df = pd.DataFrame(r.json()["hourly"])
+    for attempt in range(1, retries + 1):
+        try:
+            response = requests.get(url, params=params, timeout=timeout)
+            response.raise_for_status()
+            break
+        except requests.exceptions.RequestException as exc:
+            if attempt == retries:
+                raise
+            wait = 5 * attempt
+            print(f"Request failed ({exc.__class__.__name__}); retry {attempt}/{retries - 1} in {wait}s")
+            time.sleep(wait)
+    df = pd.DataFrame(response.json()["hourly"])
     df["time"] = pd.to_datetime(df["time"], utc=True)
     return df
 
