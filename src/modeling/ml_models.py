@@ -1,0 +1,68 @@
+"""Classical machine-learning models for the 24 h ahead forecasts.
+
+Two model families are compared on every target:
+  * ridge - regularised linear model (needs imputing + scaling)
+  * hgb   - histogram gradient boosting trees (handles missing values natively)
+Wind direction is an angle, so its sin/cos components are predicted and
+converted back to degrees. Rain probability uses a classifier.
+"""
+
+import numpy as np
+from sklearn.ensemble import HistGradientBoostingClassifier, HistGradientBoostingRegressor
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import LogisticRegression, Ridge
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+MODEL_NAMES = ["ridge", "hgb"]
+DIRECTION_TARGET = "target_wind_direction_10m"
+LOWER_BOUND = 0.0
+UPPER_BOUND = {"target_relative_humidity_2m": 100.0}
+
+
+def make_regressor(name):
+    """Create an untrained regressor."""
+    if name == "ridge":
+        return make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), Ridge(alpha=10.0))
+    return HistGradientBoostingRegressor(
+        max_iter=300, learning_rate=0.05, max_leaf_nodes=31,
+        min_samples_leaf=40, l2_regularization=1.0, random_state=42)
+
+
+def make_classifier(name):
+    """Create an untrained rain classifier (outputs probabilities)."""
+    if name == "ridge":
+        return make_pipeline(SimpleImputer(strategy="median"), StandardScaler(),
+                             LogisticRegression(C=0.1, max_iter=3000))
+    return HistGradientBoostingClassifier(
+        max_iter=300, learning_rate=0.05, max_leaf_nodes=31,
+        min_samples_leaf=40, l2_regularization=1.0, random_state=42)
+
+
+def _fit_predict_one(name, x_train, y_train, x_eval):
+    model = make_regressor(name)
+    model.fit(x_train, y_train)
+    return model.predict(x_eval)
+
+
+def predict_regression(name, targets, train, evaluate, features):
+    """Train one model per target on `train`; return {target: predictions for `evaluate`}."""
+    x_train, x_eval = train[features], evaluate[features]
+    preds = {}
+    for target in targets:
+        if target == DIRECTION_TARGET:
+            rad = np.deg2rad(train[target])
+            sin = _fit_predict_one(name, x_train, np.sin(rad), x_eval)
+            cos = _fit_predict_one(name, x_train, np.cos(rad), x_eval)
+            preds[target] = np.rad2deg(np.arctan2(sin, cos)) % 360
+            continue
+        pred = _fit_predict_one(name, x_train, train[target], x_eval)
+        preds[target] = np.clip(pred, LOWER_BOUND, UPPER_BOUND.get(target))
+    return preds
+
+
+def predict_rain_probability(name, train, evaluate, features, target="target_rain"):
+    """Train a rain classifier on `train`; return P(rain in 24 h) for `evaluate`."""
+    model = make_classifier(name)
+    model.fit(train[features], train[target].astype(int))
+    return model.predict_proba(evaluate[features])[:, 1]
