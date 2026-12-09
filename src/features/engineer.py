@@ -32,7 +32,7 @@ FEATURE_BASE = [
     "us_aqi", "temperature_2m", "precipitation", "relative_humidity_2m",
     "uv_index", "wind_speed_10m", "wind_u", "wind_v",
 ]
-LAG_HOURS = (1, 3, 24)
+LAG_HOURS = (1, 3, 24, 48, 72, 168)
 ROLL_WINDOWS = (6, 24)
 
 
@@ -76,7 +76,6 @@ def add_features(df):
 
     new = {
         "hour": t.dt.hour,
-        "day": t.dt.day,
         "day_of_week": t.dt.dayofweek,
         "month": t.dt.month,
         "hour_sin": np.sin(2 * np.pi * t.dt.hour / 24),
@@ -98,6 +97,7 @@ def add_features(df):
             derived[f"{col}_roll{w}h_mean"] = roll.mean()
             derived[f"{col}_roll{w}h_std"] = roll.std()
         derived[f"{col}_diff1h"] = df[col].diff(1)
+        derived[f"{col}_samehour3d_mean"] = (df[col] + df[col].shift(24) + df[col].shift(48)) / 3
     return pd.concat([df, pd.DataFrame(derived)], axis=1)
 
 

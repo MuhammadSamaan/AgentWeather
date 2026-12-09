@@ -14,8 +14,9 @@ from src.modeling.data import (CLASSIFICATION_TARGET, REGRESSION_TARGETS, featur
                                load_features, time_split)
 from src.modeling.metrics import (best_f1_threshold, classification_metrics,
                                   regression_metrics)
-from src.modeling.ml_models import (DIRECTION_TARGET, MODEL_NAMES, predict_rain_probability,
-                                    predict_regression)
+
+from src.modeling.ml_models import (BASE_MODELS, DIRECTION_TARGET, MODEL_NAMES,
+                                    predict_rain_probability, predict_regression)
 
 
 def main():
@@ -54,7 +55,7 @@ def main():
     y_val = val[CLASSIFICATION_TARGET].astype(int).to_numpy()
     print(f"\nRain on validation (base rate {y_val.mean():.2%}) - naive: {rain_report(val)}")
     rows = {}
-    for name in MODEL_NAMES:
+    for name in BASE_MODELS:
         prob = predict_rain_probability(name, train, val, features)
         rows[name] = classification_metrics(y_val, prob, best_f1_threshold(y_val, prob))
     print(pd.DataFrame(rows).T.round(3).to_string())
