@@ -1,0 +1,2 @@
+model,threshold,base_rate,pr_auc,roc_auc,brier,precision,recall,naive_precision,naive_recall
+ridge,0.156,0.067,0.301,0.859,0.054,0.246,0.7,0.348,0.347

@@ -1,0 +1,8 @@
+target,model,rmse,mae,r2,naive_rmse,naive_mae,naive_r2,rmse_gain_pct
+target_us_aqi,hgb,11.546,8.031,0.66,15.07,10.33,0.421,23.386
+target_temperature_2m,hgb,1.092,0.733,0.938,1.17,0.768,0.928,6.684
+target_precipitation,ridge,0.161,0.046,-0.074,0.219,0.022,-0.975,26.265
+target_relative_humidity_2m,ridge_res,10.299,7.334,0.711,11.225,7.152,0.656,8.253
+target_uv_index,ridge_res,0.455,0.189,0.97,0.507,0.188,0.962,10.127
+target_wind_speed_10m,hgb_res,3.013,2.3,0.54,3.403,2.557,0.414,11.456
+target_wind_direction_10m,ridge_res,36.453,22.554,,38.405,24.024,,5.084
