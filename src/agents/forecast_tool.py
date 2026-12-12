@@ -8,6 +8,8 @@ from pathlib import Path
 import hopsworks
 import joblib
 import pandas as pd
+from src.config import CITY
+from src.ingestion.open_meteo import fetch_recent
 from dotenv import load_dotenv
 
 from src.features.engineer import build_dataset
@@ -44,9 +46,16 @@ def load_bundle():
 
 
 def latest_feature_row():
-    """Rebuild features from recent raw data and return the newest hour (no label yet)."""
+    """Rebuild features from stored raw data plus a live fetch; return the newest hour."""
     raw = get_raw_feature_group(get_feature_store()).read()
     raw["time"] = pd.to_datetime(raw["time"], utc=True)
+
+    # The hourly GitHub job can lag, so also pull the last 7 days live from Open-Meteo.
+    live = fetch_recent(7)
+    live.insert(0, "city", CITY.lower())
+    live["time"] = pd.to_datetime(live["time"], utc=True)
+    raw = pd.concat([raw, live[raw.columns.intersection(live.columns)]], ignore_index=True)
+
     raw = raw.drop_duplicates(subset=["city", "time"], keep="last").sort_values("time")
     raw = raw[raw["time"] >= raw["time"].max() - pd.Timedelta(days=HISTORY_DAYS)]
     dataset, _ = build_dataset(raw)
