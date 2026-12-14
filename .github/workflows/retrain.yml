@@ -1,0 +1,33 @@
+name: Retrain model
+
+on:
+  schedule:
+    - cron: "17 21 * * *"   # daily, 02:17 Karachi time
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Retrain even without drift"
+        type: boolean
+        default: false
+
+concurrency:
+  group: retrain
+  cancel-in-progress: false
+
+jobs:
+  retrain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Retrain if needed
+        env:
+          HOPSWORKS_API_KEY: ${{ secrets.HOPSWORKS_API_KEY }}
+          HOPSWORKS_PROJECT: ${{ secrets.HOPSWORKS_PROJECT }}
+          HOPSWORKS_HOST: ${{ secrets.HOPSWORKS_HOST }}
+        run: python -m scripts.retrain ${{ inputs.force && '--force' || '' }}
