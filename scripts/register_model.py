@@ -1,4 +1,4 @@
-"""Upload the trained model bundle and its test metrics to the Hopsworks model registry."""
+"""Upload the trained model bundle and its metrics to the Hopsworks model registry."""
 import os
 import shutil
 from pathlib import Path
@@ -10,6 +10,8 @@ from dotenv import load_dotenv
 BUNDLE_PATH = Path("models/weather_bundle.joblib")
 UPLOAD_DIR = Path("models/registry_upload")
 MODEL_NAME = "agentweather_bundle"
+DEFAULT_DESCRIPTION = ("AgentWeather 24h-ahead Karachi forecasts: AQI, temperature, precipitation, "
+                       "humidity, UV, wind speed/direction and rain probability (best model per target).")
 
 
 def flat_metrics():
@@ -27,7 +29,8 @@ def flat_metrics():
     return metrics
 
 
-def main():
+def register(metrics, description=DEFAULT_DESCRIPTION):
+    """Upload models/weather_bundle.joblib as a new registry version; return the version."""
     load_dotenv()
     project = hopsworks.login(host=os.environ["HOPSWORKS_HOST"],
                               project=os.environ["HOPSWORKS_PROJECT"],
@@ -41,14 +44,13 @@ def main():
     for report in ("metrics_test.csv", "rain_test.csv", "model_selection_val.csv"):
         shutil.copy(Path("reports") / report, UPLOAD_DIR / report)
 
-    model = registry.python.create_model(
-        name=MODEL_NAME,
-        metrics=flat_metrics(),
-        description="AgentWeather 24h-ahead Karachi forecasts: AQI, temperature, precipitation, "
-                    "humidity, UV, wind speed/direction and rain probability (best model per target).",
-    )
+    model = registry.python.create_model(name=MODEL_NAME, metrics=metrics, description=description)
     model.save(str(UPLOAD_DIR))
-    print(f"Registered '{MODEL_NAME}' version {model.version}")
+    return model.version
+
+
+def main():
+    print(f"Registered '{MODEL_NAME}' version {register(flat_metrics())}")
 
 
 if __name__ == "__main__":
