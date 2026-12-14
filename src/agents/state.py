@@ -7,6 +7,8 @@ from typing import Annotated, Optional, TypedDict
 class AgentState(TypedDict, total=False):
     forecast: Optional[dict]
     alerts: list
+    report: Optional[str]
+    report_source: str
     log: Annotated[list, operator.add]  # each agent appends its own entries
 
 

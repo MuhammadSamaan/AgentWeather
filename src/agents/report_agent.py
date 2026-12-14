@@ -1,0 +1,104 @@
+"""Weather Report agent: write a short plain-language report with a Groq LLM.
+
+The LLM only receives the forecast numbers and alerts and is told not to invent values.
+If Groq is unavailable for any reason, a deterministic template report is used instead.
+"""
+import json
+import os
+
+import requests
+from dotenv import load_dotenv
+
+from src.agents.state import log_entry
+
+load_dotenv()
+
+GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+DEFAULT_MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]
+COMPASS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"]
+
+SYSTEM_PROMPT = (
+    "You are a weather assistant for Karachi, Pakistan. Write a short, friendly weather and "
+    "air-quality report (at most 120 words) in simple English for ordinary people. "
+    "Use ONLY the numbers in the provided data and never invent values. "
+    "Mention every alert and give one or two practical tips. Do not use headings or emojis."
+)
+
+
+def compass(degrees):
+    """Convert wind direction in degrees to a compass word."""
+    return COMPASS[int((degrees % 360) / 45 + 0.5) % 8]
+
+
+def facts_for_report(fc, alerts):
+    """The exact facts handed to the LLM (and used by the template)."""
+    f = fc["forecast"]
+    return {
+        "forecast_time_local": fc["forecast_for_local"],
+        "aqi_now": fc["current"]["aqi"],
+        "aqi_forecast": round(f["aqi"]),
+        "temperature_now_c": fc["current"]["temperature_c"],
+        "temperature_forecast_c": round(f["temperature_c"], 1),
+        "humidity_pct": round(f["humidity_pct"]),
+        "uv_index": round(f["uv_index"], 1),
+        "wind_speed_kmh": round(f["wind_speed_kmh"], 1),
+        "wind_from": compass(f["wind_direction_deg"]),
+        "rain_probability_pct": round(fc["rain_probability"] * 100),
+        "rain_mm": f["precipitation_mm"],
+        "alerts": [a["message"] for a in alerts],
+    }
+
+
+def template_report(facts):
+    """Fallback report that needs no LLM."""
+    text = (f"Forecast for {facts['forecast_time_local']}: AQI around {facts['aqi_forecast']} "
+            f"(now {facts['aqi_now']:.0f}), temperature {facts['temperature_forecast_c']} C, "
+            f"humidity {facts['humidity_pct']}%, UV index {facts['uv_index']}, wind "
+            f"{facts['wind_speed_kmh']} km/h from the {facts['wind_from']}. "
+            f"Chance of rain: {facts['rain_probability_pct']}%.")
+    if facts["alerts"]:
+        text += " Alerts: " + " ".join(facts["alerts"])
+    return text
+
+
+def llm_report(facts):
+    """Ask Groq for the report; try each model in turn. Returns (text, model)."""
+    key = os.environ.get("GROQ_API_KEY")
+    if not key:
+        raise RuntimeError("GROQ_API_KEY is not set")
+    models = [os.environ["GROQ_MODEL"]] if os.environ.get("GROQ_MODEL") else DEFAULT_MODELS
+    last_error = None
+    for model in models:
+        try:
+            response = requests.post(
+                GROQ_URL, timeout=60,
+                headers={"Authorization": f"Bearer {key}"},
+                json={"model": model, "temperature": 0.3, "max_tokens": 1000,
+                      "reasoning_effort": "low",
+                      "messages": [{"role": "system", "content": SYSTEM_PROMPT},
+                                   {"role": "user", "content": json.dumps(facts)}]})
+            response.raise_for_status()
+            text = (response.json()["choices"][0]["message"].get("content") or "").strip()
+            if not text:
+                raise ValueError("empty response")
+            return text, model
+        except Exception as exc:  # try the next model
+            detail = getattr(getattr(exc, "response", None), "text", "")[:150]
+            last_error = RuntimeError(f"{model}: {type(exc).__name__} {detail}".strip())
+    raise last_error
+
+
+def report_agent(state):
+    fc = state.get("forecast")
+    if not fc:
+        return {"report": None, "report_source": "none",
+                "log": [log_entry("report", "No forecast available, no report written", "warning")]}
+    facts = facts_for_report(fc, state.get("alerts", []))
+    try:
+        text, model = llm_report(facts)
+        return {"report": text, "report_source": f"groq:{model}",
+                "log": [log_entry("report", f"Report written by Groq model {model}")]}
+    except Exception as exc:
+        return {"report": template_report(facts), "report_source": "template",
+                "log": [log_entry("report", f"LLM unavailable ({exc}); used template report",
+                                  "warning")]}

@@ -16,6 +16,9 @@ def main():
     print("\n=== ALERTS ===")
     for alert in result.get("alerts", []):
         print(f"[{alert['severity'].upper()}] {alert['message']}")
+
+    print(f"\n=== WEATHER REPORT (source: {result.get('report_source')}) ===")
+    print(result.get("report"))
     print("\n=== AGENT LOG ===")
     for entry in result["log"]:
         print(f"{entry['time']} | {entry['agent']:<8} | {entry['level']:<7} | {entry['message']}")
