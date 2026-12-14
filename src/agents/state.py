@@ -9,6 +9,7 @@ class AgentState(TypedDict, total=False):
     alerts: list
     report: Optional[str]
     report_source: str
+    drift: Optional[dict]
     log: Annotated[list, operator.add]  # each agent appends its own entries
 
 

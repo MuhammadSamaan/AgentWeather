@@ -19,6 +19,12 @@ def main():
 
     print(f"\n=== WEATHER REPORT (source: {result.get('report_source')}) ===")
     print(result.get("report"))
+
+    drift = result.get("drift") or {}
+    print("\n=== DRIFT ===")
+    print(f"Retrain recommended: {drift.get('retrain')}")
+    print("PSI:", (drift.get("data") or {}).get("psi"))
+
     print("\n=== AGENT LOG ===")
     for entry in result["log"]:
         print(f"{entry['time']} | {entry['agent']:<8} | {entry['level']:<7} | {entry['message']}")

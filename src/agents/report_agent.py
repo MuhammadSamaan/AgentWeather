@@ -22,6 +22,8 @@ SYSTEM_PROMPT = (
     "air-quality report (at most 120 words) in simple English for ordinary people. "
     "Use ONLY the numbers in the provided data and never invent values. "
     "Mention every alert and give one or two practical tips. Do not use headings or emojis."
+    " The forecast is for the same time tomorrow (24 hours ahead); values ending in _now are "
+    "current conditions, so describe them as 'now' and the rest as 'tomorrow'."
 )
 
 
