@@ -1,0 +1,128 @@
+"""AgentWeather dashboard: 24 h ahead weather and air-quality forecast for Karachi."""
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # make `src` importable
+
+import pandas as pd
+import streamlit as st
+
+try:  # on Streamlit Cloud the keys come from st.secrets; locally from .env
+    for _key in ("HOPSWORKS_API_KEY", "HOPSWORKS_PROJECT", "HOPSWORKS_HOST", "GROQ_API_KEY"):
+        if _key in st.secrets:
+            os.environ[_key] = str(st.secrets[_key])
+except Exception:
+    pass
+
+from src.agents.alert_agent import alert_agent
+from src.agents.drift_agent import drift_agent
+from src.agents.forecast_tool import get_latest_forecast, load_bundle, load_recent_raw
+from src.agents.report_agent import compass, report_agent
+
+LOCAL_TZ = "Asia/Karachi"
+st.set_page_config(page_title="AgentWeather Karachi", page_icon="🌤️", layout="wide")
+
+
+def aqi_label(value):
+    for limit, label in [(50, "Good"), (100, "Moderate"), (150, "Unhealthy for Sensitive Groups"),
+                         (200, "Unhealthy"), (300, "Very Unhealthy")]:
+        if value <= limit:
+            return label
+    return "Hazardous"
+
+
+@st.cache_resource(ttl=6 * 3600)
+def get_bundle():
+    return load_bundle()
+
+
+@st.cache_data(ttl=1800, show_spinner="Loading the latest weather data ...")
+def get_raw():
+    return load_recent_raw()
+
+
+@st.cache_data(ttl=1800, show_spinner="Running the forecast, alert and report agents ...")
+def get_package():
+    bundle, raw = get_bundle(), get_raw()
+    forecast = get_latest_forecast(bundle, raw)
+    alerts = alert_agent({"forecast": forecast})
+    report = report_agent({"forecast": forecast, "alerts": alerts["alerts"]})
+    return {"forecast": forecast, "alerts": alerts["alerts"], "report": report["report"],
+            "report_source": report["report_source"], "log": alerts["log"] + report["log"],
+            "trained_until": bundle["trained_until"]}
+
+
+st.title("🌤️ AgentWeather: Karachi 24-hour forecast")
+if st.button("Refresh data"):
+    st.cache_data.clear()
+    st.rerun()
+
+package = get_package()
+fc, f = package["forecast"], package["forecast"]["forecast"]
+st.caption(f"Latest data hour: {fc['issued_from_local'][:16]} (Karachi time) | "
+           f"Forecast for: {fc['forecast_for_local'][:16]} | "
+           f"Model trained until: {package['trained_until'][:16]} UTC")
+
+for alert in package["alerts"]:
+    {"critical": st.error, "warning": st.warning}.get(alert["severity"], st.info)(alert["message"])
+if not package["alerts"]:
+    st.success("No alerts: conditions are expected to be normal.")
+
+row1 = st.columns(4)
+row1[0].metric("Air quality (US AQI)", f"{f['aqi']:.0f}", f"{f['aqi'] - fc['current']['aqi']:+.0f} vs now",
+               delta_color="inverse")
+row1[0].caption(aqi_label(f["aqi"]))
+row1[1].metric("Temperature", f"{f['temperature_c']:.1f} °C",
+               f"{f['temperature_c'] - fc['current']['temperature_c']:+.1f} vs now")
+row1[2].metric("Humidity", f"{f['humidity_pct']:.0f} %")
+row1[3].metric("UV index", f"{f['uv_index']:.1f}")
+row2 = st.columns(4)
+row2[0].metric("Wind speed", f"{f['wind_speed_kmh']:.1f} km/h")
+row2[1].metric("Wind from", f"{compass(f['wind_direction_deg'])} ({f['wind_direction_deg']:.0f}°)")
+row2[2].metric("Chance of rain", f"{fc['rain_probability']:.0%}")
+row2[3].metric("Expected rain", f"{f['precipitation_mm']:.1f} mm")
+
+st.subheader("Weather report")
+st.write(package["report"])
+st.caption(f"Written by: {package['report_source']}")
+
+tab_history, tab_quality, tab_explain, tab_agents = st.tabs(
+    ["Last 7 days", "Model quality", "Explainability", "Agents and drift"])
+
+with tab_history:
+    raw = get_raw().copy()
+    raw["time"] = raw["time"].dt.tz_convert(LOCAL_TZ).dt.tz_localize(None)
+    recent = raw[raw["time"] >= raw["time"].max() - pd.Timedelta(days=7)].set_index("time")
+    for title, columns in [("US AQI and PM2.5", ["us_aqi", "pm2_5"]),
+                           ("Temperature (°C)", ["temperature_2m"]),
+                           ("Humidity (%)", ["relative_humidity_2m"]),
+                           ("Wind speed (km/h)", ["wind_speed_10m"])]:
+        st.markdown(f"**{title}**")
+        st.line_chart(recent[columns])
+
+with tab_quality:
+    st.write("Test results on 2026 data the model never saw during training, compared with the "
+             "naive baseline (\"same value as 24 hours ago\").")
+    metrics = pd.read_csv("reports/metrics_test.csv")
+    st.dataframe(metrics[["target", "model", "rmse", "naive_rmse", "rmse_gain_pct", "mae", "r2"]],
+                 hide_index=True)
+    st.write("Rain (yes/no) on the same test window:")
+    st.dataframe(pd.read_csv("reports/rain_test.csv"), hide_index=True)
+
+with tab_explain:
+    st.write("What drives the AQI forecast (SHAP) and why the latest forecast came out as it did (LIME).")
+    cols = st.columns(2)
+    cols[0].image("reports/explain/shap_aqi_importance.png", caption="SHAP: top features for AQI")
+    cols[1].image("reports/explain/lime_aqi_latest.png", caption="LIME: one forecast explained")
+
+with tab_agents:
+    st.markdown("**Agent log**")
+    st.dataframe(pd.DataFrame(package["log"]), hide_index=True)
+    st.markdown("**Drift agent**")
+    if st.button("Run drift check (about a minute)"):
+        with st.spinner("Comparing recent data and accuracy with the training period ..."):
+            result = drift_agent({})
+        st.write("Retraining recommended:", (result.get("drift") or {}).get("retrain"))
+        st.json((result.get("drift") or {}).get("data", {}).get("psi", {}))
+        st.dataframe(pd.DataFrame(result["log"]), hide_index=True)
