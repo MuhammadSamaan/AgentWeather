@@ -45,8 +45,8 @@ def load_bundle():
     return joblib.load(Path(latest.download()) / LOCAL_BUNDLE.name)
 
 
-def latest_feature_row():
-    """Rebuild features from stored raw data plus a live fetch; return the newest hour."""
+def load_recent_raw():
+    """Stored raw data plus a live Open-Meteo fetch, deduplicated, last HISTORY_DAYS days."""
     raw = get_raw_feature_group(get_feature_store()).read()
     raw["time"] = pd.to_datetime(raw["time"], utc=True)
 
@@ -57,22 +57,27 @@ def latest_feature_row():
     raw = pd.concat([raw, live[raw.columns.intersection(live.columns)]], ignore_index=True)
 
     raw = raw.drop_duplicates(subset=["city", "time"], keep="last").sort_values("time")
-    raw = raw[raw["time"] >= raw["time"].max() - pd.Timedelta(days=HISTORY_DAYS)]
+    return raw[raw["time"] >= raw["time"].max() - pd.Timedelta(days=HISTORY_DAYS)]
+
+
+def latest_feature_row(raw=None):
+    """Return the newest hour (features only, no label yet) built from recent raw data."""
+    raw = load_recent_raw() if raw is None else raw
     dataset, _ = build_dataset(raw)
     return dataset.sort_values("time").tail(1)
 
 
-def get_latest_forecast(bundle=None):
+def get_latest_forecast(bundle=None, raw=None):
     """Return the 24 h ahead forecast issued from the newest available hour."""
     bundle = bundle or load_bundle()
-    row = latest_feature_row()
+    row = latest_feature_row(raw)
     missing = set(bundle["features"]) - set(row.columns)
     if missing:
         raise ValueError(f"Feature row is missing columns: {sorted(missing)[:5]}")
 
     pred = predict_bundle(bundle, row).iloc[0]
     issued = row["time"].iloc[0]
-    forecast = {
+    return {
         "issued_from_utc": str(issued),
         "issued_from_local": str(issued.tz_convert(LOCAL_TZ)),
         "forecast_for_local": str((issued + pd.Timedelta(hours=24)).tz_convert(LOCAL_TZ)),
@@ -82,4 +87,3 @@ def get_latest_forecast(bundle=None):
         "current": {"aqi": round(float(row["us_aqi"].iloc[0]), 1),
                     "temperature_c": round(float(row["temperature_2m"].iloc[0]), 1)},
     }
-    return forecast
