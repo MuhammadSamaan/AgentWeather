@@ -31,6 +31,14 @@ def aqi_label(value):
             return label
     return "Hazardous"
 
+def aqi_color(value):
+    """Standard US AQI colour for a value."""
+    for limit, color in [(50, "#2ECC71"), (100, "#D4AC0D"), (150, "#E67E22"),
+                         (200, "#E74C3C"), (300, "#8E44AD")]:
+        if value <= limit:
+            return color
+    return "#7E0023"
+
 
 @st.cache_resource(ttl=6 * 3600)
 def get_bundle():
@@ -72,7 +80,12 @@ if not package["alerts"]:
 row1 = st.columns(4)
 row1[0].metric("Air quality (US AQI)", f"{f['aqi']:.0f}", f"{f['aqi'] - fc['current']['aqi']:+.0f} vs now",
                delta_color="inverse")
-row1[0].caption(aqi_label(f["aqi"]))
+
+row1[0].markdown(
+    f"<span style='background:{aqi_color(f['aqi'])};color:#fff;padding:2px 10px;"
+    f"border-radius:12px;font-size:0.85rem'>{aqi_label(f['aqi'])}</span>",
+    unsafe_allow_html=True)
+
 row1[1].metric("Temperature", f"{f['temperature_c']:.1f} °C",
                f"{f['temperature_c'] - fc['current']['temperature_c']:+.1f} vs now",
                delta_color="off")
