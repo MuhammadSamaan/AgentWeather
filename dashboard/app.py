@@ -74,7 +74,8 @@ row1[0].metric("Air quality (US AQI)", f"{f['aqi']:.0f}", f"{f['aqi'] - fc['curr
                delta_color="inverse")
 row1[0].caption(aqi_label(f["aqi"]))
 row1[1].metric("Temperature", f"{f['temperature_c']:.1f} °C",
-               f"{f['temperature_c'] - fc['current']['temperature_c']:+.1f} vs now")
+               f"{f['temperature_c'] - fc['current']['temperature_c']:+.1f} vs now",
+               delta_color="off")
 row1[2].metric("Humidity", f"{f['humidity_pct']:.0f} %")
 row1[3].metric("UV index", f"{f['uv_index']:.1f}")
 row2 = st.columns(4)
