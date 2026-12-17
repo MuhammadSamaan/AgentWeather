@@ -50,11 +50,15 @@ def load_recent_raw():
     raw = get_raw_feature_group(get_feature_store()).read()
     raw["time"] = pd.to_datetime(raw["time"], utc=True)
 
-    # The hourly GitHub job can lag, so also pull the last 7 days live from Open-Meteo.
-    live = fetch_recent(7)
-    live.insert(0, "city", CITY.lower())
-    live["time"] = pd.to_datetime(live["time"], utc=True)
-    raw = pd.concat([raw, live[raw.columns.intersection(live.columns)]], ignore_index=True)
+        # The live fetch is a bonus: if Open-Meteo refuses (e.g. rate limit on shared cloud IPs),
+    # fall back to the stored raw data only.
+    try:
+        live = fetch_recent(7)
+        live.insert(0, "city", CITY.lower())
+        live["time"] = pd.to_datetime(live["time"], utc=True)
+        raw = pd.concat([raw, live[raw.columns.intersection(live.columns)]], ignore_index=True)
+    except Exception as exc:
+        print(f"Live fetch failed ({type(exc).__name__}); using stored raw data only")
 
     raw = raw.drop_duplicates(subset=["city", "time"], keep="last").sort_values("time")
     return raw[raw["time"] >= raw["time"].max() - pd.Timedelta(days=HISTORY_DAYS)]
