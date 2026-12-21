@@ -35,3 +35,13 @@ jobs:
           HOPSWORKS_PROJECT: ${{ secrets.HOPSWORKS_PROJECT }}
           HOPSWORKS_HOST: ${{ secrets.HOPSWORKS_HOST }}
         run: python -m scripts.run_hourly
+
+      - name: Log 24h forecast
+        # A failure here must never block data ingestion.
+        continue-on-error: true
+        env:
+          PYTHONUNBUFFERED: "1"
+          HOPSWORKS_API_KEY: ${{ secrets.HOPSWORKS_API_KEY }}
+          HOPSWORKS_PROJECT: ${{ secrets.HOPSWORKS_PROJECT }}
+          HOPSWORKS_HOST: ${{ secrets.HOPSWORKS_HOST }}
+        run: python -m scripts.log_forecast
