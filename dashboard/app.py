@@ -17,7 +17,8 @@ except Exception:
 
 from src.agents.alert_agent import alert_agent
 from src.agents.drift_agent import drift_agent
-from src.agents.forecast_tool import get_latest_forecast, load_bundle, load_recent_raw
+from src.agents.forecast_tool import (get_latest_forecast, load_bundle, load_model_info,
+                                      load_recent_raw)
 from src.agents.report_agent import compass, report_agent
 
 LOCAL_TZ = "Asia/Karachi"
@@ -30,6 +31,7 @@ def aqi_label(value):
         if value <= limit:
             return label
     return "Hazardous"
+
 
 def aqi_color(value):
     """Standard US AQI colour for a value."""
@@ -59,6 +61,29 @@ def get_package():
     return {"forecast": forecast, "alerts": alerts["alerts"], "report": report["report"],
             "report_source": report["report_source"], "log": alerts["log"] + report["log"],
             "trained_until": bundle["trained_until"]}
+
+
+@st.cache_data(ttl=3600)
+def get_model_info():
+    """Registry info for the status tab; None if the registry is unreachable."""
+    try:
+        return load_model_info()
+    except Exception:
+        return None
+
+
+@st.cache_data(ttl=1800)
+def get_log_summary():
+    """Number of stored forecasts and the first/last issue time; None if unavailable."""
+    try:
+        from src.store.forecast_log import read_log
+        log = read_log()
+        if log.empty:
+            return {"count": 0}
+        return {"count": len(log), "first": log["issued_from"].min(),
+                "last": log["issued_from"].max()}
+    except Exception:
+        return None
 
 
 st.title("🌤️ AgentWeather: Karachi 24-hour forecast")
@@ -101,8 +126,8 @@ st.subheader("Weather report")
 st.write(package["report"])
 st.caption(f"Written by: {package['report_source']}")
 
-tab_history, tab_quality, tab_explain, tab_agents = st.tabs(
-    ["Last 7 days", "Model quality", "Explainability", "Agents and drift"])
+tab_history, tab_quality, tab_explain, tab_agents, tab_status = st.tabs(
+    ["Last 7 days", "Model quality", "Explainability", "Agents and drift", "Model status"])
 
 with tab_history:
     raw = get_raw().copy()
@@ -140,3 +165,36 @@ with tab_agents:
         st.write("Retraining recommended:", (result.get("drift") or {}).get("retrain"))
         st.json((result.get("drift") or {}).get("data", {}).get("psi", {}))
         st.dataframe(pd.DataFrame(result["log"]), hide_index=True)
+
+with tab_status:
+    info = get_model_info()
+    trained = pd.to_datetime(package["trained_until"], utc=True)
+    age_days = (pd.Timestamp.now(tz="UTC") - trained).days
+
+    cols = st.columns(4)
+    cols[0].metric("Model version", f"v{info['version']}" if info else "n/a")
+    cols[1].metric("Trained on data until", trained.strftime("%d %b %Y"))
+    cols[2].metric("Age of training data", f"{age_days} days")
+    cols[3].metric("Versions in registry", info["n_versions"] if info else "n/a")
+    if info and info["registered"]:
+        st.caption(f"Latest version registered at: {info['registered'][:19]} UTC")
+
+    st.markdown("**Forecast log**")
+    summary = get_log_summary()
+    if summary is None:
+        st.info("Forecast log is not reachable right now.")
+    elif summary["count"] == 0:
+        st.info("No forecasts logged yet.")
+    else:
+        st.write(f"{summary['count']} hourly forecasts stored "
+                 f"(from {summary['first']:%d %b %H:%M} to {summary['last']:%d %b %H:%M} UTC). "
+                 "They are compared with real observations once the forecast time has passed.")
+
+    st.markdown("**Automation**")
+    st.markdown(
+        "- **Hourly:** fetch new data, update the feature store, log the 24 h forecast.\n"
+        "- **Daily check:** the drift agent compares recent data with the training period "
+        "and the model's accuracy with its test score.\n"
+        "- **Retraining triggers:** drift detected, or the model is 7 days old.\n"
+        "- **Safety gate:** a new model is trained without the last 7 days and must beat the "
+        "naive baseline on those days before it replaces the current one.")

@@ -44,6 +44,20 @@ def load_bundle():
     latest = max(registry.get_models(MODEL_NAME), key=lambda m: m.version)
     return joblib.load(Path(latest.download()) / LOCAL_BUNDLE.name)
 
+def load_model_info():
+    """Return version, registration time and version count of the latest registered model."""
+    load_dotenv()
+    project = hopsworks.login(host=os.environ["HOPSWORKS_HOST"],
+                              project=os.environ["HOPSWORKS_PROJECT"],
+                              api_key_value=os.environ["HOPSWORKS_API_KEY"])
+    models = project.get_model_registry().get_models(MODEL_NAME)
+    latest = max(models, key=lambda m: m.version)
+    return {
+        "version": latest.version,
+        "registered": str(getattr(latest, "created", "") or ""),
+        "n_versions": len(models),
+    }
+
 
 def load_recent_raw():
     """Stored raw data plus a live Open-Meteo fetch, deduplicated, last HISTORY_DAYS days."""
@@ -90,4 +104,18 @@ def get_latest_forecast(bundle=None, raw=None):
         "rain_expected": bool(pred["rain_expected"]),
         "current": {"aqi": round(float(row["us_aqi"].iloc[0]), 1),
                     "temperature_c": round(float(row["temperature_2m"].iloc[0]), 1)},
+    }
+
+def load_model_info():
+    """Return version, registration time and version count of the latest registered model."""
+    load_dotenv()
+    project = hopsworks.login(host=os.environ["HOPSWORKS_HOST"],
+                              project=os.environ["HOPSWORKS_PROJECT"],
+                              api_key_value=os.environ["HOPSWORKS_API_KEY"])
+    models = project.get_model_registry().get_models(MODEL_NAME)
+    latest = max(models, key=lambda m: m.version)
+    return {
+        "version": latest.version,
+        "registered": str(getattr(latest, "created", "") or ""),
+        "n_versions": len(models),
     }
