@@ -120,7 +120,7 @@ if not package["alerts"]:
 # row1 = st.columns(4)
 # row1[0].metric("Air quality (US AQI)", f"{f['aqi']:.0f}", f"{f['aqi'] - fc['current']['aqi']:+.0f} vs now",
 #                delta_color="inverse")
-
+row1 = st.columns(4)
 row1[0].metric("Air quality (US AQI)", f"{f['aqi']:.0f}",
                f"{signed(f['aqi'] - fc['current']['aqi'], 0)} vs now",
                delta_color="inverse")
