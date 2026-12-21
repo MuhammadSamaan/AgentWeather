@@ -44,6 +44,7 @@ def load_bundle():
     latest = max(registry.get_models(MODEL_NAME), key=lambda m: m.version)
     return joblib.load(Path(latest.download()) / LOCAL_BUNDLE.name)
 
+
 def load_model_info():
     """Return version, registration time and version count of the latest registered model."""
     load_dotenv()
@@ -52,11 +53,13 @@ def load_model_info():
                               api_key_value=os.environ["HOPSWORKS_API_KEY"])
     models = project.get_model_registry().get_models(MODEL_NAME)
     latest = max(models, key=lambda m: m.version)
-    return {
-        "version": latest.version,
-        "registered": str(getattr(latest, "created", "") or ""),
-        "n_versions": len(models),
-    }
+
+    created = getattr(latest, "created", None)
+    try:  # Hopsworks returns epoch milliseconds
+        registered = pd.to_datetime(int(created), unit="ms", utc=True).strftime("%Y-%m-%d %H:%M")
+    except (TypeError, ValueError):
+        registered = str(created or "")
+    return {"version": latest.version, "registered": registered, "n_versions": len(models)}
 
 
 def load_recent_raw():
