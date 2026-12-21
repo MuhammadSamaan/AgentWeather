@@ -21,15 +21,31 @@ SYSTEM_PROMPT = (
     "You are a weather assistant for Karachi, Pakistan. Write a short, friendly weather and "
     "air-quality report (at most 120 words) in simple English for ordinary people. "
     "Use ONLY the numbers in the provided data and never invent values. "
-    "Mention every alert and give one or two practical tips. Do not use headings or emojis."
-    " The forecast is for the same time tomorrow (24 hours ahead); values ending in _now are "
-    "current conditions, so describe them as 'now' and the rest as 'tomorrow'."
+    "Mention every alert and give one or two practical tips. Do not use headings or emojis. "
+    "The forecast is for the same time tomorrow (24 hours ahead). Only aqi_now and "
+    "temperature_now_c describe current conditions; describe them as 'now'. Every other "
+    "value (humidity, UV, wind, rain, forecast AQI and temperature) is tomorrow's forecast, "
+    "so never describe it as current. "
+    "Air-quality categories are provided as aqi_now_category and aqi_forecast_category: use "
+    "those exact words and never classify an AQI number yourself."
 )
+
 
 
 def compass(degrees):
     """Convert wind direction in degrees to a compass word."""
     return COMPASS[int((degrees % 360) / 45 + 0.5) % 8]
+
+AQI_BANDS = [(50, "Good"), (100, "Moderate"), (150, "Unhealthy for Sensitive Groups"),
+             (200, "Unhealthy"), (300, "Very Unhealthy")]
+
+
+def aqi_category(value):
+    """US AQI category for a value (same bands as the dashboard badge)."""
+    for limit, label in AQI_BANDS:
+        if value <= limit:
+            return label
+    return "Hazardous"
 
 
 def facts_for_report(fc, alerts):
@@ -38,7 +54,9 @@ def facts_for_report(fc, alerts):
     return {
         "forecast_time_local": fc["forecast_for_local"],
         "aqi_now": fc["current"]["aqi"],
+        "aqi_now_category": aqi_category(fc["current"]["aqi"]),
         "aqi_forecast": round(f["aqi"]),
+        "aqi_forecast_category": aqi_category(f["aqi"]),
         "temperature_now_c": fc["current"]["temperature_c"],
         "temperature_forecast_c": round(f["temperature_c"], 1),
         "humidity_pct": round(f["humidity_pct"]),
@@ -54,10 +72,12 @@ def facts_for_report(fc, alerts):
 def template_report(facts):
     """Fallback report that needs no LLM."""
     text = (f"Forecast for {facts['forecast_time_local']}: AQI around {facts['aqi_forecast']} "
-            f"(now {facts['aqi_now']:.0f}), temperature {facts['temperature_forecast_c']} C, "
+            f"({facts['aqi_forecast_category']}; now {facts['aqi_now']:.0f}, "
+            f"{facts['aqi_now_category']}), temperature {facts['temperature_forecast_c']} C, "
             f"humidity {facts['humidity_pct']}%, UV index {facts['uv_index']}, wind "
             f"{facts['wind_speed_kmh']} km/h from the {facts['wind_from']}. "
             f"Chance of rain: {facts['rain_probability_pct']}%.")
+
     if facts["alerts"]:
         text += " Alerts: " + " ".join(facts["alerts"])
     return text

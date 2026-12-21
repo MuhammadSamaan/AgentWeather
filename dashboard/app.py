@@ -24,6 +24,21 @@ from src.agents.report_agent import compass, report_agent
 LOCAL_TZ = "Asia/Karachi"
 st.set_page_config(page_title="AgentWeather Karachi", page_icon="🌤️", layout="wide")
 
+st.markdown(
+    "<style>@media (max-width: 640px) { h1 { font-size: 1.8rem !important; } }</style>",
+    unsafe_allow_html=True)
+
+
+def compass_short(deg):
+    """Short compass label (N, NE, ...) so the metric card never gets cut off."""
+    return ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][int((deg + 22.5) // 45) % 8]
+
+
+def signed(value, digits):
+    """Format a signed delta; adding 0.0 turns -0.0 into 0.0."""
+    value = round(value, digits) + 0.0
+    return f"{value:+.{digits}f}"
+
 
 def aqi_label(value):
     for limit, label in [(50, "Good"), (100, "Moderate"), (150, "Unhealthy for Sensitive Groups"),
@@ -102,8 +117,12 @@ for alert in package["alerts"]:
 if not package["alerts"]:
     st.success("No alerts: conditions are expected to be normal.")
 
-row1 = st.columns(4)
-row1[0].metric("Air quality (US AQI)", f"{f['aqi']:.0f}", f"{f['aqi'] - fc['current']['aqi']:+.0f} vs now",
+# row1 = st.columns(4)
+# row1[0].metric("Air quality (US AQI)", f"{f['aqi']:.0f}", f"{f['aqi'] - fc['current']['aqi']:+.0f} vs now",
+#                delta_color="inverse")
+
+row1[0].metric("Air quality (US AQI)", f"{f['aqi']:.0f}",
+               f"{signed(f['aqi'] - fc['current']['aqi'], 0)} vs now",
                delta_color="inverse")
 
 row1[0].markdown(
@@ -111,14 +130,19 @@ row1[0].markdown(
     f"border-radius:12px;font-size:0.85rem'>{aqi_label(f['aqi'])}</span>",
     unsafe_allow_html=True)
 
+# row1[1].metric("Temperature", f"{f['temperature_c']:.1f} °C",
+#                f"{f['temperature_c'] - fc['current']['temperature_c']:+.1f} vs now",
+#                delta_color="off")
+
 row1[1].metric("Temperature", f"{f['temperature_c']:.1f} °C",
-               f"{f['temperature_c'] - fc['current']['temperature_c']:+.1f} vs now",
+               f"{signed(f['temperature_c'] - fc['current']['temperature_c'], 1)} vs now",
                delta_color="off")
 row1[2].metric("Humidity", f"{f['humidity_pct']:.0f} %")
 row1[3].metric("UV index", f"{f['uv_index']:.1f}")
 row2 = st.columns(4)
 row2[0].metric("Wind speed", f"{f['wind_speed_kmh']:.1f} km/h")
-row2[1].metric("Wind from", f"{compass(f['wind_direction_deg'])} ({f['wind_direction_deg']:.0f}°)")
+# row2[1].metric("Wind from", f"{compass(f['wind_direction_deg'])} ({f['wind_direction_deg']:.0f}°)")
+row2[1].metric("Wind from", f"{compass_short(f['wind_direction_deg'])} ({f['wind_direction_deg']:.0f}°)")
 row2[2].metric("Chance of rain", f"{fc['rain_probability']:.0%}")
 row2[3].metric("Expected rain", f"{f['precipitation_mm']:.1f} mm")
 
