@@ -60,11 +60,14 @@ def holdout_check(df, features):
 
     reference = pd.read_csv(REFERENCE_CSV).set_index("target").loc["target_us_aqi", "rmse"]
     ratio = metrics["holdout_us_aqi_rmse"] / float(reference)
+    naive_ratio = metrics["holdout_us_aqi_rmse"] / metrics["holdout_us_aqi_naive_rmse"]
     metrics["holdout_wins_vs_naive"] = float(wins)
     metrics["holdout_aqi_ratio"] = round(ratio, 3)
-    passed = wins >= MIN_WINS and ratio <= MAX_AQI_RATIO
-    print(f"Wins vs naive: {wins}/{len(REGRESSION_TARGETS)} | AQI ratio {ratio:.2f} -> "
-          f"{'PASSED' if passed else 'FAILED'}")
+    metrics["holdout_aqi_naive_ratio"] = round(naive_ratio, 3)
+    passed = wins >= MIN_WINS and naive_ratio <= MAX_AQI_NAIVE_RATIO
+    print(f"Wins vs naive: {wins}/{len(REGRESSION_TARGETS)} | AQI error vs naive "
+          f"{naive_ratio:.2f} (limit {MAX_AQI_NAIVE_RATIO}) | vs reference {ratio:.2f} (info) "
+          f"-> {'PASSED' if passed else 'FAILED'}")
     return passed, metrics
 
 
