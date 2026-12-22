@@ -25,7 +25,7 @@ GAP = pd.Timedelta(hours=24)
 MAX_AGE_DAYS = 7
 MIN_AGE_DAYS = 1        # drift alone triggers retraining only for models at least this old
 MIN_WINS = 5            # metrics (out of 7) where the candidate must beat naive
-MAX_AQI_RATIO = 1.5     # holdout AQI RMSE vs the reference test RMSE
+MAX_AQI_NAIVE_RATIO = 0.9  # holdout AQI RMSE must be at most this fraction of the naive RMSE
 BUNDLE_PATH = Path("models/weather_bundle.joblib")
 REFERENCE_CSV = "reports/metrics_test.csv"
 
