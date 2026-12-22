@@ -100,6 +100,15 @@ def get_log_summary():
     except Exception:
         return None
 
+@st.cache_data(ttl=1800)
+def get_pairs():
+    """Logged forecasts joined with actual observations; None if unavailable."""
+    try:
+        from src.store.forecast_log import compare_with_actuals, read_log
+        return compare_with_actuals(read_log(), get_raw())
+    except Exception:
+        return None
+
 
 st.title("🌤️ AgentWeather: Karachi 24-hour forecast")
 if st.button("Refresh data"):
@@ -150,8 +159,9 @@ st.subheader("Weather report")
 st.write(package["report"])
 st.caption(f"Written by: {package['report_source']}")
 
-tab_history, tab_quality, tab_explain, tab_agents, tab_status = st.tabs(
-    ["Last 7 days", "Model quality", "Explainability", "Agents and drift", "Model status"])
+tab_history, tab_quality, tab_explain, tab_agents, tab_check, tab_status = st.tabs(
+    ["Last 7 days", "Model quality", "Explainability", "Agents and drift",
+     "Forecast vs actual", "Model status"])
 
 with tab_history:
     raw = get_raw().copy()
@@ -222,3 +232,24 @@ with tab_status:
         "- **Retraining triggers:** drift detected, or the model is 7 days old.\n"
         "- **Safety gate:** a new model is trained without the last 7 days and must beat the "
         "naive baseline on those days before it replaces the current one.")
+
+with tab_check:
+    pairs = get_pairs()
+    if pairs is None or pairs.empty:
+        st.info("No logged forecast has reached its target hour yet. Check back in a few hours.")
+    else:
+        st.write(f"{len(pairs)} logged forecasts compared with what actually happened "
+                 "(naive = the value observed 24 hours earlier).")
+        mae_model = (pairs["aqi_pred"] - pairs["aqi_actual"]).abs().mean()
+        mae_naive = (pairs["aqi_naive"] - pairs["aqi_actual"]).abs().mean()
+        cols = st.columns(3)
+        cols[0].metric("Forecasts compared", len(pairs))
+        cols[1].metric("AQI error, model (MAE)", f"{mae_model:.1f}")
+        cols[2].metric("AQI error, naive (MAE)", f"{mae_naive:.1f}")
+
+        view = pairs.copy()
+        view["time"] = view["forecast_for"].dt.tz_convert(LOCAL_TZ).dt.tz_localize(None)
+        view = view.set_index("time")
+        for title, name in [("US AQI", "aqi"), ("Temperature (°C)", "temperature_c")]:
+            st.markdown(f"**{title}: forecast vs actual**")
+            st.line_chart(view[[f"{name}_pred", f"{name}_actual"]])

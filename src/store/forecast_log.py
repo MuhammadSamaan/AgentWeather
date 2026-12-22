@@ -70,3 +70,19 @@ def append_forecast(row):
     fs = get_feature_store()
     get_log_feature_group(fs).insert(df, write_options={"wait_for_job": True})
     return True
+
+def compare_with_actuals(log, raw):
+    """Join each logged forecast with the observation it predicted and the naive baseline.
+
+    The naive baseline for a forecast issued at time t is simply the value observed at t.
+    Forecasts whose target hour has not been observed yet are dropped.
+    """
+    obs = raw.drop_duplicates(subset=["city", "time"]).set_index("time")
+    pairs = {"aqi": "us_aqi", "temperature_c": "temperature_2m",
+             "humidity_pct": "relative_humidity_2m", "wind_speed_kmh": "wind_speed_10m"}
+    out = log[["issued_from", "forecast_for"]].copy()
+    for name, column in pairs.items():
+        out[f"{name}_pred"] = log[name].values
+        out[f"{name}_actual"] = out["forecast_for"].map(obs[column])
+        out[f"{name}_naive"] = out["issued_from"].map(obs[column])
+    return out.dropna(subset=["aqi_actual"]).reset_index(drop=True)
