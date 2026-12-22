@@ -109,16 +109,3 @@ def get_latest_forecast(bundle=None, raw=None):
                     "temperature_c": round(float(row["temperature_2m"].iloc[0]), 1)},
     }
 
-def load_model_info():
-    """Return version, registration time and version count of the latest registered model."""
-    load_dotenv()
-    project = hopsworks.login(host=os.environ["HOPSWORKS_HOST"],
-                              project=os.environ["HOPSWORKS_PROJECT"],
-                              api_key_value=os.environ["HOPSWORKS_API_KEY"])
-    models = project.get_model_registry().get_models(MODEL_NAME)
-    latest = max(models, key=lambda m: m.version)
-    return {
-        "version": latest.version,
-        "registered": str(getattr(latest, "created", "") or ""),
-        "n_versions": len(models),
-    }
