@@ -1,7 +1,7 @@
 """Helpers for connecting to Hopsworks and reading/writing feature groups."""
 
 import os
-
+import warnings
 import hopsworks
 from dotenv import load_dotenv
 
@@ -34,6 +34,21 @@ def get_raw_feature_group(fs):
         time_travel_format="HUDI",
     )
 
+def insert_checked(fg, df, name):
+    """Insert into a feature group and fail loudly if the materialization job did not start.
+
+    Hopsworks only emits a warning ("Materialization job is already running") when a
+    previous execution is stuck; the data then never reaches the offline store.
+    """
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        fg.insert(df, write_options={"wait_for_job": True})
+    for item in caught:
+        if "already running" in str(item.message):
+            raise RuntimeError(
+                f"{name}: the materialization job is already running (possibly stuck), so "
+                "new rows were not written to the offline store. Stop the stuck execution "
+                "in the Hopsworks Jobs page and run again.")
 
 def insert_raw(df):
     """Insert (upsert) raw observations. Rows with the same city+time are not duplicated.
@@ -47,5 +62,5 @@ def insert_raw(df):
 
     fs = get_feature_store()
     fg = get_raw_feature_group(fs)
-    fg.insert(df, write_options={"wait_for_job": True})
+    insert_checked(fg, df, "weather_raw")
     return fg

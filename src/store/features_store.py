@@ -2,7 +2,7 @@
 
 import pandas as pd
 
-from src.store.hopsworks_client import get_feature_store
+from src.store.hopsworks_client import get_feature_store, insert_checked
 
 FEATURES_FG_NAME = "weather_features"
 FEATURES_FG_VERSION = 1
@@ -31,5 +31,5 @@ def insert_features(df):
             df[col] = df[col].astype("float64")
     fs = get_feature_store()
     fg = get_features_feature_group(fs)
-    fg.insert(df, write_options={"wait_for_job": True})
+    insert_checked(fg, df, "weather_features")
     return fg
