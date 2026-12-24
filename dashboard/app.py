@@ -7,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # make `src` impor
 
 import pandas as pd
 import streamlit as st
-import plotly.graph_objects as go
+import altair as alt
 
 try:  # on Streamlit Cloud the keys come from st.secrets; locally from .env
     for _key in ("HOPSWORKS_API_KEY", "HOPSWORKS_PROJECT", "HOPSWORKS_HOST", "GROQ_API_KEY"):
@@ -111,7 +111,7 @@ def get_pairs():
     except Exception:
         return None
 
-PLOT_CONFIG = {"displayModeBar": False}
+LABEL = "#9CA3AF"  # neutral grey, readable on both light and dark themes
 
 
 def centered(text, size="1.05rem", weight=600, opacity=1.0):
@@ -122,34 +122,34 @@ def centered(text, size="1.05rem", weight=600, opacity=1.0):
 
 def importance_chart(series):
     """Horizontal bars of average SHAP effect, largest on top."""
-    fig = go.Figure(go.Bar(
-        x=series.values, y=series.index, orientation="h", marker_color="#0EA5E9",
-        text=[f"{v:.1f}" for v in series.values], textposition="outside", cliponaxis=False,
-        hovertemplate="%{y}: %{x:.2f}<extra></extra>"))
-    fig.update_yaxes(autorange="reversed", automargin=True, fixedrange=True, tickfont_size=12)
-    fig.update_xaxes(title="Average effect on predicted AQI", fixedrange=True,
-                     gridcolor="rgba(128,128,128,0.2)")
-    fig.update_layout(height=max(360, 30 * len(series) + 90), margin=dict(l=0, r=30, t=10, b=0),
-                      plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)")
-    return fig
+    data = pd.DataFrame({"feature": series.index, "value": series.values})
+    base = alt.Chart(data).encode(
+        y=alt.Y("feature:N", sort=None, title=None,
+                axis=alt.Axis(labelLimit=400, labelFontSize=12)),
+        x=alt.X("value:Q", title="Average effect on predicted AQI", axis=alt.Axis(grid=False),
+                scale=alt.Scale(domain=[0, series.max() * 1.15])))
+    bars = base.mark_bar(color="#0EA5E9")
+    labels = base.mark_text(align="left", dx=4, fontSize=12, color=LABEL).encode(
+        text=alt.Text("value:Q", format=".1f"))
+    return (bars + labels).properties(height=30 * len(series) + 40)
 
 
 def lime_chart(table):
     """Green bars push the forecast up, red bars push it down."""
-    colors = ["#22C55E" if w > 0 else "#EF4444" for w in table["weight"]]
-    fig = go.Figure(go.Bar(
-        x=table["weight"], y=table["rule"], orientation="h", marker_color=colors,
-        text=[f"{w:+.1f}" for w in table["weight"]], textposition="outside", cliponaxis=False,
-        hovertemplate="%{y}: %{x:+.2f}<extra></extra>"))
-    fig.update_yaxes(autorange="reversed", automargin=True, fixedrange=True, tickfont_size=12)
-    span = table["weight"].max() - min(table["weight"].min(), 0)
-    low = min(table["weight"].min(), 0) - 0.12 * span  # room for labels of negative bars
-    fig.update_xaxes(range=[low, table["weight"].max() + 0.12 * span])
-    fig.update_xaxes(title="Effect on predicted AQI", fixedrange=True, zeroline=True,
-                     zerolinecolor="rgba(128,128,128,0.6)", gridcolor="rgba(128,128,128,0.2)")
-    fig.update_layout(height=max(360, 34 * len(table) + 90), margin=dict(l=0, r=30, t=10, b=0),
-                      plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)")
-    return fig
+    low = min(table["weight"].min(), 0)
+    span = table["weight"].max() - low
+    base = alt.Chart(table).encode(
+        y=alt.Y("rule:N", sort=None, title=None,
+                axis=alt.Axis(labelLimit=400, labelFontSize=12)),
+        x=alt.X("weight:Q", title="Effect on predicted AQI", axis=alt.Axis(grid=False),
+                scale=alt.Scale(domain=[low - 0.12 * span, table["weight"].max() + 0.12 * span])))
+    bars = base.mark_bar().encode(color=alt.condition(
+        alt.datum.weight > 0, alt.value("#22C55E"), alt.value("#EF4444")))
+    up = base.mark_text(align="left", dx=4, fontSize=12, color=LABEL).encode(
+        text=alt.Text("weight:Q", format="+.1f")).transform_filter(alt.datum.weight > 0)
+    down = base.mark_text(align="right", dx=-4, fontSize=12, color=LABEL).encode(
+        text=alt.Text("weight:Q", format="+.1f")).transform_filter(alt.datum.weight <= 0)
+    return (bars + up + down).properties(height=34 * len(table) + 40)
 
 
 st.title("🌤️ AgentWeather: Karachi 24-hour forecast")
@@ -244,13 +244,13 @@ with tab_explain:
     with left:
         centered("Overall importance (SHAP)")
         shap_top = pd.read_csv("reports/explain/shap_aqi_top20.csv", index_col=0)["mean_abs_shap"].head(12)
-        st.plotly_chart(importance_chart(shap_top), use_container_width=True, config=PLOT_CONFIG)
+        st.altair_chart(importance_chart(shap_top), use_container_width=True)
         centered("Average effect of each input on the AQI forecast, tested on 2026 data.",
                  "0.85rem", 400, 0.65)
     with right:
         lime = pd.read_csv("reports/explain/lime_aqi_latest.csv")
         centered("This forecast explained (LIME)")
-        st.plotly_chart(lime_chart(lime), use_container_width=True, config=PLOT_CONFIG)
+        st.altair_chart(lime_chart(lime), use_container_width=True)
         centered(f"Forecast made from data up to {lime['row_time'].iloc[0]} UTC. "
                  "Green pushes AQI up, red pushes it down.", "0.85rem", 400, 0.65)
 
