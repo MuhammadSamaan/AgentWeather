@@ -36,8 +36,7 @@ def main():
     plt.savefig(OUT_DIR / "shap_aqi_summary.png", dpi=150)
     plt.close()
 
-    shap.summary_plot(shap_values, sample, feature_names=names, plot_type="bar",
-                      max_display=15, show=False)
+    shap.summary_plot(shap_values, sample, feature_names=names, plot_type="bar", max_display=15, show=False)
     plt.gcf().axes[0].set_xlabel("Average effect on predicted AQI")
     plt.tight_layout()
     plt.savefig(OUT_DIR / "shap_aqi_importance.png", dpi=150)
@@ -51,16 +50,15 @@ def main():
 
     # ---------- LIME: why this one forecast ----------
     filled = df[features].fillna(df[features].median())
-    explainer = LimeTabularExplainer(filled.to_numpy(), feature_names=names,
-                                     mode="regression", random_state=42)
+    explainer = LimeTabularExplainer(filled.to_numpy(), feature_names=names, mode="regression", random_state=42)
     row = filled.iloc[-1]
     explanation = explainer.explain_instance(
         row.to_numpy(), lambda a: model.predict(pd.DataFrame(a, columns=features)),
         num_features=10)
     fig = explanation.as_pyplot_figure()
     ax = fig.axes[0]
-    ax.set_title("Main reasons behind the latest AQI forecast")
-    ax.set_xlabel("Effect on predicted AQI (green raises it, red lowers it)")
+    ax.set_title("Main reasons behind the latest AQI forecast", fontsize=11)
+    ax.set_xlabel("Effect on AQI (green = higher, red = lower)", fontsize=9)
     plt.tight_layout()
     plt.savefig(OUT_DIR / "lime_aqi_latest.png", dpi=150)
     plt.close()
