@@ -244,13 +244,13 @@ with tab_explain:
     with left:
         centered("Overall importance (SHAP)")
         shap_top = pd.read_csv("reports/explain/shap_aqi_top20.csv", index_col=0)["mean_abs_shap"].head(12)
-        st.altair_chart(importance_chart(shap_top), use_container_width=True)
+        st.altair_chart(importance_chart(shap_top), width="stretch")
         centered("Average effect of each input on the AQI forecast, tested on 2026 data.",
                  "0.85rem", 400, 0.65)
     with right:
         lime = pd.read_csv("reports/explain/lime_aqi_latest.csv")
         centered("This forecast explained (LIME)")
-        st.altair_chart(lime_chart(lime), use_container_width=True)
+        st.altair_chart(lime_chart(lime), width="stretch")
         centered(f"Forecast made from data up to {lime['row_time'].iloc[0]} UTC. "
                  "Green pushes AQI up, red pushes it down.", "0.85rem", 400, 0.65)
 
