@@ -17,9 +17,10 @@ except Exception:
 
 from src.agents.alert_agent import alert_agent
 from src.agents.drift_agent import drift_agent
-from src.agents.forecast_tool import (get_latest_forecast, load_bundle, load_model_info,
-                                      load_recent_raw)
+from src.agents.forecast_tool import (get_latest_forecast, load_bundle, load_model_info, load_recent_raw)
 from src.agents.report_agent import compass, report_agent
+from src.config import PRETTY_NAMES
+from src.labels import METRIC_COLUMNS, MODEL_NAMES
 
 LOCAL_TZ = "Asia/Karachi"
 st.set_page_config(page_title="AgentWeather Karachi", page_icon="🌤️", layout="wide")
@@ -172,16 +173,27 @@ with tab_history:
                            ("Humidity (%)", ["relative_humidity_2m"]),
                            ("Wind speed (km/h)", ["wind_speed_10m"])]:
         st.markdown(f"**{title}**")
-        st.line_chart(recent[columns])
+        st.line_chart(recent[columns].rename(columns=PRETTY_NAMES))
 
 with tab_quality:
     st.write("Test results on 2026 data the model never saw during training, compared with the "
              "naive baseline (\"same value as 24 hours ago\").")
     metrics = pd.read_csv("reports/metrics_test.csv")
-    st.dataframe(metrics[["target", "model", "rmse", "naive_rmse", "rmse_gain_pct", "mae", "r2"]],
-                 hide_index=True)
+    table = metrics[["target", "model", "rmse", "naive_rmse", "rmse_gain_pct", "mae", "r2"]].copy()
+    table["target"] = table["target"].str.replace("target_", "", regex=False).map(PRETTY_NAMES)
+    table["model"] = table["model"].map(MODEL_NAMES).fillna(table["model"])
+    table = table.rename(columns=METRIC_COLUMNS).round(2)
+    st.dataframe(table, hide_index=True)
+
     st.write("Rain (yes/no) on the same test window:")
-    st.dataframe(pd.read_csv("reports/rain_test.csv"), hide_index=True)
+    rain = pd.read_csv("reports/rain_test.csv")
+    rain["model"] = rain["model"].replace({"ridge": "Logistic regression"})
+    rain = rain.rename(columns={
+        "model": "Model", "threshold": "Decision threshold", "base_rate": "How often it rains",
+        "pr_auc": "PR-AUC", "roc_auc": "ROC-AUC", "brier": "Brier score",
+        "precision": "Precision", "recall": "Recall",
+        "naive_precision": "Naive precision", "naive_recall": "Naive recall"})
+    st.dataframe(rain.round(3), hide_index=True)
 
 with tab_explain:
     st.write("What drives the AQI forecast (SHAP) and why the latest forecast came out as it did (LIME).")
@@ -252,4 +264,4 @@ with tab_check:
         view = view.set_index("time")
         for title, name in [("US AQI", "aqi"), ("Temperature (°C)", "temperature_c")]:
             st.markdown(f"**{title}: forecast vs actual**")
-            st.line_chart(view[[f"{name}_pred", f"{name}_actual"]])
+            st.line_chart(view[[f"{name}_pred", f"{name}_actual"]].rename(columns={f"{name}_pred": "Forecast", f"{name}_actual": "Actual"}))

@@ -1,21 +1,21 @@
 ,mean_abs_shap
-pm2_5,8.559
-us_aqi,4.355
-sulphur_dioxide,1.161
-wind_v_roll24h_mean,1.095
-us_aqi_samehour3d_mean,0.86
-month_cos,0.826
-pm10,0.754
-relative_humidity_2m_roll24h_mean,0.639
-us_aqi_lag24h,0.633
-us_aqi_diff1h,0.631
-temperature_2m_roll24h_mean,0.622
-wind_u_roll6h_mean,0.58
-wind_u_roll24h_mean,0.555
-uv_index,0.511
-ozone,0.502
-uv_index_roll24h_mean,0.428
-us_aqi_roll24h_mean,0.422
-day_of_week,0.399
-wind_u_lag24h,0.386
-relative_humidity_2m_lag24h,0.382
+PM2.5,8.481
+AQI,4.384
+SO2,1.211
+"north-south wind, 24 h average",1.128
+month of year (cos),0.883
+"AQI, same hour avg. of last 3 days",0.757
+PM10,0.735
+"AQI, 24 h ago",0.723
+"AQI, change in last 1 h",0.632
+"temperature, 24 h average",0.618
+"humidity, 24 h average",0.594
+ozone,0.59
+"east-west wind, 6 h average",0.528
+UV index,0.505
+"east-west wind, 24 h average",0.486
+"AQI, 24 h average",0.435
+"wind speed, 24 h variation",0.411
+"east-west wind, 24 h ago",0.407
+"AQI, 168 h ago",0.389
+"wind speed, 24 h average",0.379
