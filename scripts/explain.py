@@ -65,6 +65,10 @@ def main():
     print(f"\nLIME explanation for the latest row ({df['time'].iloc[-1]}):")
     for rule, weight in explanation.as_list():
         print(f"  {weight:+.2f}  {rule}")
+
+    lime_table = pd.DataFrame(explanation.as_list(), columns=["rule", "weight"])
+    lime_table["row_time"] = df["time"].iloc[-1].strftime("%d %b %Y %H:%M")
+    lime_table.to_csv(OUT_DIR / "lime_aqi_latest.csv", index=False)
     print(f"\nSaved charts and CSV to {OUT_DIR}/")
 
 

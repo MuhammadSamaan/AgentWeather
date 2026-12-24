@@ -7,6 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # make `src` impor
 
 import pandas as pd
 import streamlit as st
+import plotly.graph_objects as go
 
 try:  # on Streamlit Cloud the keys come from st.secrets; locally from .env
     for _key in ("HOPSWORKS_API_KEY", "HOPSWORKS_PROJECT", "HOPSWORKS_HOST", "GROQ_API_KEY"):
@@ -110,6 +111,46 @@ def get_pairs():
     except Exception:
         return None
 
+PLOT_CONFIG = {"displayModeBar": False}
+
+
+def centered(text, size="1.05rem", weight=600, opacity=1.0):
+    """Centered text line that follows the app theme (light or dark)."""
+    st.markdown(f"<div style='text-align:center;font-size:{size};font-weight:{weight};"
+                f"opacity:{opacity};margin:0.35rem 0'>{text}</div>", unsafe_allow_html=True)
+
+
+def importance_chart(series):
+    """Horizontal bars of average SHAP effect, largest on top."""
+    fig = go.Figure(go.Bar(
+        x=series.values, y=series.index, orientation="h", marker_color="#0EA5E9",
+        text=[f"{v:.1f}" for v in series.values], textposition="outside", cliponaxis=False,
+        hovertemplate="%{y}: %{x:.2f}<extra></extra>"))
+    fig.update_yaxes(autorange="reversed", automargin=True, fixedrange=True, tickfont_size=12)
+    fig.update_xaxes(title="Average effect on predicted AQI", fixedrange=True,
+                     gridcolor="rgba(128,128,128,0.2)")
+    fig.update_layout(height=max(360, 30 * len(series) + 90), margin=dict(l=0, r=30, t=10, b=0),
+                      plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)")
+    return fig
+
+
+def lime_chart(table):
+    """Green bars push the forecast up, red bars push it down."""
+    colors = ["#22C55E" if w > 0 else "#EF4444" for w in table["weight"]]
+    fig = go.Figure(go.Bar(
+        x=table["weight"], y=table["rule"], orientation="h", marker_color=colors,
+        text=[f"{w:+.1f}" for w in table["weight"]], textposition="outside", cliponaxis=False,
+        hovertemplate="%{y}: %{x:+.2f}<extra></extra>"))
+    fig.update_yaxes(autorange="reversed", automargin=True, fixedrange=True, tickfont_size=12)
+    span = table["weight"].max() - min(table["weight"].min(), 0)
+    low = min(table["weight"].min(), 0) - 0.12 * span  # room for labels of negative bars
+    fig.update_xaxes(range=[low, table["weight"].max() + 0.12 * span])
+    fig.update_xaxes(title="Effect on predicted AQI", fixedrange=True, zeroline=True,
+                     zerolinecolor="rgba(128,128,128,0.6)", gridcolor="rgba(128,128,128,0.2)")
+    fig.update_layout(height=max(360, 34 * len(table) + 90), margin=dict(l=0, r=30, t=10, b=0),
+                      plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)")
+    return fig
+
 
 st.title("🌤️ AgentWeather: Karachi 24-hour forecast")
 if st.button("Refresh data"):
@@ -196,10 +237,22 @@ with tab_quality:
     st.dataframe(rain.round(3), hide_index=True)
 
 with tab_explain:
-    st.write("What drives the AQI forecast (SHAP) and why the latest forecast came out as it did (LIME).")
-    cols = st.columns(2)
-    cols[0].image("reports/explain/shap_aqi_importance.png", caption="SHAP: top features for AQI")
-    cols[1].image("reports/explain/lime_aqi_latest.png", caption="LIME: one forecast explained")
+    centered("What drives the AQI forecast", "1.4rem", 700)
+    centered("Left: which inputs matter most overall. Right: why the latest forecast "
+             "came out as it did.", "0.9rem", 400, 0.7)
+    left, right = st.columns(2, gap="large")
+    with left:
+        centered("Overall importance (SHAP)")
+        shap_top = pd.read_csv("reports/explain/shap_aqi_top20.csv", index_col=0)["mean_abs_shap"].head(12)
+        st.plotly_chart(importance_chart(shap_top), use_container_width=True, config=PLOT_CONFIG)
+        centered("Average effect of each input on the AQI forecast, tested on 2026 data.",
+                 "0.85rem", 400, 0.65)
+    with right:
+        lime = pd.read_csv("reports/explain/lime_aqi_latest.csv")
+        centered("This forecast explained (LIME)")
+        st.plotly_chart(lime_chart(lime), use_container_width=True, config=PLOT_CONFIG)
+        centered(f"Forecast made from data up to {lime['row_time'].iloc[0]} UTC. "
+                 "Green pushes AQI up, red pushes it down.", "0.85rem", 400, 0.65)
 
 with tab_agents:
     st.markdown("**Agent log**")
