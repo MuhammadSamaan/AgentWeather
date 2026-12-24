@@ -34,6 +34,23 @@ ALL_NUMERIC = [
     "nitrogen_dioxide", "sulphur_dioxide", "carbon_monoxide", "uv_index",
 ]
 
+# Axis labels for every numeric column (used by the correlation chart)
+PRETTY_NAMES = {
+    "temperature_2m": "Temperature (°C)",
+    "relative_humidity_2m": "Humidity (%)",
+    "precipitation": "Rainfall (mm)",
+    "wind_speed_10m": "Wind speed (km/h)",
+    "wind_direction_10m": "Wind direction (°)",
+    "us_aqi": "US AQI",
+    "pm2_5": "PM2.5 (µg/m³)",
+    "pm10": "PM10 (µg/m³)",
+    "ozone": "Ozone (µg/m³)",
+    "nitrogen_dioxide": "NO₂ (µg/m³)",
+    "sulphur_dioxide": "SO₂ (µg/m³)",
+    "carbon_monoxide": "CO (µg/m³)",
+    "uv_index": "UV index",
+}
+
 
 def load():
     """Load the local raw snapshot and add local-time helper columns."""
@@ -122,15 +139,16 @@ def chart_distributions(df):
 def chart_correlation(df):
     """Correlation heatmap across all numeric columns."""
     corr = df[ALL_NUMERIC].corr()
+    labels = [PRETTY_NAMES.get(c, c) for c in corr.columns]
     fig, ax = plt.subplots(figsize=(10, 8))
     im = ax.imshow(corr.values, cmap="coolwarm", vmin=-1, vmax=1)
-    ax.set_xticks(range(len(corr)), corr.columns, rotation=60, ha="right", fontsize=8)
-    ax.set_yticks(range(len(corr)), corr.columns, fontsize=8)
+    ax.set_xticks(range(len(corr)), labels, rotation=45, ha="right", fontsize=9)
+    ax.set_yticks(range(len(corr)), labels, fontsize=9)
     for i in range(len(corr)):
         for j in range(len(corr)):
-            ax.text(j, i, f"{corr.values[i, j]:.2f}", ha="center", va="center", fontsize=6)
-    fig.colorbar(im, ax=ax, shrink=0.8)
-    ax.set_title("Correlation between metrics")
+            ax.text(j, i, f"{corr.values[i, j]:.2f}", ha="center", va="center", fontsize=7)
+    fig.colorbar(im, ax=ax, shrink=0.8, label="Correlation coefficient")
+    ax.set_title("How weather and air-quality variables move together (Karachi)")
     fig.tight_layout()
     fig.savefig(OUT_DIR / "05_correlation.png", dpi=130)
     plt.close(fig)
