@@ -78,10 +78,10 @@ def chart_autocorrelation(df):
     ax.set_xlabel("Lag (hours)")
     ax.set_ylabel("Autocorrelation")
     ax.set_title("How strongly each metric repeats itself (dashed lines = 24 h, 48 h, 72 h)")
-    ax.legend(fontsize=8, ncol=2)
+    ax.legend(fontsize=8, ncol=4, loc="upper center", bbox_to_anchor=(0.5, -0.12), frameon=False)
     ax.grid(alpha=0.3)
     fig.tight_layout()
-    fig.savefig(OUT_DIR / "07_autocorrelation.png", dpi=130)
+    fig.savefig(OUT_DIR / "07_autocorrelation.png", dpi=130, bbox_inches="tight")
     plt.close(fig)
 
 
