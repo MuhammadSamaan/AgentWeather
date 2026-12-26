@@ -120,6 +120,34 @@ def centered(text, size="1.05rem", weight=600, opacity=1.0):
                 f"opacity:{opacity};margin:0.35rem 0'>{text}</div>", unsafe_allow_html=True)
 
 
+LOCAL_TZ = "Asia/Karachi"
+
+
+def line_chart(frame):
+    """Line chart whose y-axis fits the data instead of always starting at zero."""
+    long = frame.reset_index().melt(frame.index.name or "index", var_name="series", value_name="value")
+    time_col = long.columns[0]
+    many = frame.shape[1] > 1
+    chart = alt.Chart(long).mark_line().encode(
+        x=alt.X(f"{time_col}:T", title=None,
+                axis=alt.Axis(format="%d %b", labelAngle=0, tickCount=7)),
+        y=alt.Y("value:Q", title=None, scale=alt.Scale(zero=False)),
+        color=alt.Color("series:N", scale=alt.Scale(range=["#0EA5E9", "#F97316"]),
+                        legend=alt.Legend(orient="bottom", title=None) if many else None))
+    return chart.properties(height=260)
+
+
+def pretty_log(rows):
+    """Turn raw agent log rows into a readable table (Karachi time)."""
+    log = pd.DataFrame(rows)
+    log["time"] = (pd.to_datetime(log["time"], utc=True)
+                   .dt.tz_convert(LOCAL_TZ).dt.strftime("%d %b, %H:%M:%S"))
+    log["agent"] = log["agent"].str.capitalize()
+    log["level"] = log["level"].str.capitalize()
+    return log[["time", "agent", "level", "message"]].rename(columns={
+        "time": "Time (Karachi)", "agent": "Agent", "level": "Level", "message": "Message"})
+        
+        
 def importance_chart(series):
     """Horizontal bars of average SHAP effect, largest on top."""
     data = pd.DataFrame({"feature": series.index, "value": series.values})
@@ -214,7 +242,7 @@ with tab_history:
                            ("Humidity (%)", ["relative_humidity_2m"]),
                            ("Wind speed (km/h)", ["wind_speed_10m"])]:
         st.markdown(f"**{title}**")
-        st.line_chart(recent[columns].rename(columns=PRETTY_NAMES))
+        st.altair_chart(line_chart(recent[columns].rename(columns=PRETTY_NAMES)), width="stretch")
 
 with tab_quality:
     st.write("Test results on 2026 data the model never saw during training, compared with the "
@@ -224,7 +252,12 @@ with tab_quality:
     table["target"] = table["target"].str.replace("target_", "", regex=False).map(PRETTY_NAMES)
     table["model"] = table["model"].map(MODEL_NAMES).fillna(table["model"])
     table = table.rename(columns=METRIC_COLUMNS).round(2)
-    st.dataframe(table, hide_index=True)
+    number_cols = ["RMSE", "Naive RMSE", "Better than naive (%)", "MAE", "R²"]
+    st.dataframe(table, hide_index=True, column_config={
+        c: st.column_config.NumberColumn(c, format="%.2f") for c in number_cols})
+    st.caption("R² is not reported for wind direction because it is a circular angle. "
+               "Rainfall in mm has no real skill (R² below zero), so the rain yes/no model "
+               "below is the useful one for rain.")
 
     st.write("Rain (yes/no) on the same test window:")
     rain = pd.read_csv("reports/rain_test.csv")
@@ -234,7 +267,8 @@ with tab_quality:
         "pr_auc": "PR-AUC", "roc_auc": "ROC-AUC", "brier": "Brier score",
         "precision": "Precision", "recall": "Recall",
         "naive_precision": "Naive precision", "naive_recall": "Naive recall"})
-    st.dataframe(rain.round(3), hide_index=True)
+    st.dataframe(rain, hide_index=True, column_config={
+        c: st.column_config.NumberColumn(c, format="%.3f") for c in rain.columns if c != "Model"})
 
 with tab_explain:
     centered("What drives the AQI forecast", "1.4rem", 700)
@@ -256,14 +290,14 @@ with tab_explain:
 
 with tab_agents:
     st.markdown("**Agent log**")
-    st.dataframe(pd.DataFrame(package["log"]), hide_index=True)
+    st.dataframe(pretty_log(package["log"]), hide_index=True)
     st.markdown("**Drift agent**")
     if st.button("Run drift check (about a minute)"):
         with st.spinner("Comparing recent data and accuracy with the training period ..."):
             result = drift_agent({})
         st.write("Retraining recommended:", (result.get("drift") or {}).get("retrain"))
         st.json((result.get("drift") or {}).get("data", {}).get("psi", {}))
-        st.dataframe(pd.DataFrame(result["log"]), hide_index=True)
+        st.dataframe(pretty_log(result["log"]), hide_index=True)
 
 with tab_status:
     info = get_model_info()
@@ -273,7 +307,7 @@ with tab_status:
     cols = st.columns(4)
     cols[0].metric("Model version", f"v{info['version']}" if info else "n/a")
     cols[1].metric("Trained on data until", trained.strftime("%d %b %Y"))
-    cols[2].metric("Age of training data", f"{age_days} days")
+    cols[2].metric("Age of training data", f"{age_days} day{'s' if age_days != 1 else ''}")
     cols[3].metric("Versions in registry", info["n_versions"] if info else "n/a")
     if info and info["registered"]:
         st.caption(f"Latest version registered at: {info['registered'][:19]} UTC")
@@ -285,7 +319,7 @@ with tab_status:
     elif summary["count"] == 0:
         st.info("No forecasts logged yet.")
     else:
-        st.write(f"{summary['count']} hourly forecasts stored "
+        st.write(f"{summary['count']} forecasts stored "
                  f"(from {summary['first']:%d %b %H:%M} to {summary['last']:%d %b %H:%M} UTC). "
                  "They are compared with real observations once the forecast time has passed.")
 
@@ -317,4 +351,4 @@ with tab_check:
         view = view.set_index("time")
         for title, name in [("US AQI", "aqi"), ("Temperature (°C)", "temperature_c")]:
             st.markdown(f"**{title}: forecast vs actual**")
-            st.line_chart(view[[f"{name}_pred", f"{name}_actual"]].rename(columns={f"{name}_pred": "Forecast", f"{name}_actual": "Actual"}))
+            st.altair_chart(line_chart(view[[f"{name}_pred", f"{name}_actual"]].rename(columns={f"{name}_pred": "Forecast", f"{name}_actual": "Actual"})), width="stretch")
