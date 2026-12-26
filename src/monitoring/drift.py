@@ -1,4 +1,3 @@
-"""Drift checks: has the data or the model's accuracy changed since training?"""
 import numpy as np
 import pandas as pd
 
@@ -16,7 +15,6 @@ METRICS_CSV = "reports/metrics_test.csv"
 
 
 def psi(reference, current, bins=10):
-    """Population Stability Index between two samples (0 = identical)."""
     reference, current = reference.dropna(), current.dropna()
     if len(reference) < 50 or len(current) < 20:
         return 0.0
@@ -30,7 +28,6 @@ def psi(reference, current, bins=10):
 
 
 def check_data_drift(df):
-    """Compare the last WINDOW_DAYS with the same season of earlier years."""
     end = df["time"].max()
     start = end - pd.Timedelta(days=WINDOW_DAYS)
     current, history = df[df["time"] > start], df[df["time"] <= start]
@@ -47,7 +44,6 @@ def check_data_drift(df):
 
 
 def check_performance(df, bundle):
-    """Score the bundle on labelled rows that appeared AFTER it was trained."""
     cutoff = pd.Timestamp(bundle["trained_until"])
     new = df[df["time"] > cutoff].dropna(subset=["target_us_aqi"])
     result = {"rows_after_training": int(len(new))}

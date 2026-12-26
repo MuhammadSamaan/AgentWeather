@@ -1,5 +1,3 @@
-"""Verify the weather_features feature group after the write."""
-
 import pandas as pd
 
 from src.store.features_store import get_features_feature_group

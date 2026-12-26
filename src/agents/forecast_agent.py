@@ -1,4 +1,3 @@
-"""Forecast agent: produce the 24 h ahead forecast for all metrics."""
 from src.agents.forecast_tool import get_latest_forecast
 from src.agents.state import log_entry
 

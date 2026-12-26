@@ -1,4 +1,3 @@
-"""Check the Groq connection: print the HTTP status and the available model IDs."""
 import os
 
 import requests

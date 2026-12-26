@@ -1,5 +1,3 @@
-"""Readable names for model features, targets and models (used in charts and the dashboard)."""
-
 import re
 
 BASE_NAMES = {
@@ -59,7 +57,6 @@ _PATTERN = re.compile(
 
 
 def pretty_feature(name):
-    """Turn a model feature name such as 'us_aqi_lag24h' into 'AQI, 24 h ago'."""
     if name in CALENDAR:
         return CALENDAR[name]
     m = _PATTERN.match(name)

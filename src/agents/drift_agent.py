@@ -1,4 +1,3 @@
-"""Drift agent: decide whether the model should be retrained."""
 from src.agents.forecast_tool import load_bundle
 from src.agents.state import log_entry
 from src.modeling.data import load_features

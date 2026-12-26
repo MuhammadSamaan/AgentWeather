@@ -1,4 +1,3 @@
-"""Time every step the dashboard performs, to find what is slow."""
 import time
 
 from src.agents.alert_agent import alert_agent

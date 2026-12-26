@@ -1,8 +1,3 @@
-"""Check the chronological split and compute the naive baseline on the test window.
-
-Run from the project root:  python -m scripts.test_split
-"""
-
 from src.modeling.baseline import rain_report, regression_report
 from src.modeling.data import feature_columns, load_features, time_split
 

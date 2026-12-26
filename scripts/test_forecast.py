@@ -1,4 +1,3 @@
-"""Print the latest 24 h forecast as JSON."""
 import json
 
 from src.agents.forecast_tool import get_latest_forecast

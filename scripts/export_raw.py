@@ -1,9 +1,3 @@
-"""Export the raw feature group to a local parquet file for offline analysis.
-
-Hopsworks is only read once; EDA and experiments then work from the local copy.
-Run from the project root:  python -m scripts.export_raw
-"""
-
 from pathlib import Path
 
 import pandas as pd

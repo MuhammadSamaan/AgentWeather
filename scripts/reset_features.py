@@ -1,5 +1,3 @@
-"""Delete the weather_features feature group so it can be rebuilt from scratch."""
-
 from src.store.features_store import FEATURES_FG_NAME, FEATURES_FG_VERSION
 from src.store.hopsworks_client import get_feature_store
 

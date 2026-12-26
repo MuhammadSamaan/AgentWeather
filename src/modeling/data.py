@@ -1,5 +1,3 @@
-"""Dataset loading and chronological train / validation / test split."""
-
 from pathlib import Path
 
 import pandas as pd
@@ -24,7 +22,6 @@ CLASSIFICATION_TARGET = "target_rain"
 
 
 def load_features(refresh=False):
-    """Return the engineered dataset; read Hopsworks once and cache it locally."""
     if CACHE_PATH.exists() and not refresh:
         return pd.read_parquet(CACHE_PATH)
 
@@ -40,12 +37,10 @@ def load_features(refresh=False):
 
 
 def feature_columns(df):
-    """All model inputs: everything except identifiers and targets."""
     return [c for c in df.columns if c not in ("city", "time") and not c.startswith("target_")]
 
 
 def time_split(df):
-    """Split into (train, validation, test) with a gap so no target peeks into the next split."""
     gap = pd.Timedelta(hours=GAP_HOURS)
     train = df[df["time"] < VAL_START - gap]
     val = df[(df["time"] >= VAL_START) & (df["time"] < TEST_START - gap)]

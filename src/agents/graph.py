@@ -1,4 +1,3 @@
-"""LangGraph workflow connecting the agents."""
 from langgraph.graph import END, START, StateGraph
 
 from src.agents.alert_agent import alert_agent

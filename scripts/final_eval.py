@@ -1,11 +1,3 @@
-"""Select the best model per metric on validation, then evaluate once on the test window.
-
-Steps:
-  1. Train every candidate (naive, ridge, hgb, ridge_res, hgb_res, mlp) on TRAIN,
-     score on VALIDATION, and pick the lowest-RMSE model for each target.
-  2. Retrain the chosen models on TRAIN + VALIDATION.
-  3. Evaluate once on the untouched TEST window and save the results to CSV.
-"""
 from pathlib import Path
 
 import numpy as np
@@ -27,12 +19,10 @@ RAIN_THRESHOLD_MM = 0.1
 
 
 def circ_error(pred, actual):
-    """Smallest signed angle difference in degrees."""
     return (np.asarray(pred) - np.asarray(actual) + 180.0) % 360.0 - 180.0
 
 
 def score(target, actual, pred):
-    """Return (rmse, mae, r2). Wind direction uses circular errors and has no R2."""
     if target == DIRECTION_TARGET:
         err = circ_error(pred, actual)
         return float(np.sqrt((err ** 2).mean())), float(np.abs(err).mean()), np.nan
@@ -41,7 +31,6 @@ def score(target, actual, pred):
 
 
 def run_candidates(train, evaluate, features, targets):
-    """Return {model_name: {target: predictions}} including the naive baseline."""
     results = {"naive": {t: evaluate[NAIVE_SOURCE[t]].to_numpy() for t in targets}}
     for name in MODEL_NAMES:
         print(f"  training {name} ...")
@@ -52,7 +41,6 @@ def run_candidates(train, evaluate, features, targets):
 
 
 def best_f1_threshold(actual, prob):
-    """Probability threshold that maximises F1 on the given data."""
     precision, recall, thresholds = precision_recall_curve(actual, prob)
     f1 = 2 * precision[:-1] * recall[:-1] / np.clip(precision[:-1] + recall[:-1], 1e-9, None)
     return float(thresholds[int(np.argmax(f1))])

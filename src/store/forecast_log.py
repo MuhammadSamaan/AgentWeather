@@ -1,10 +1,3 @@
-"""Hopsworks helpers for the forecast log (forecast_log feature group).
-
-Every hourly run stores the 24h-ahead forecast it produced. Later, once the
-forecast time has passed, the stored predictions are compared with the real
-observations from weather_raw (forecast vs actual).
-"""
-
 import pandas as pd
 
 from src.store.hopsworks_client import get_feature_store
@@ -27,7 +20,6 @@ FORECAST_COLS = [
 
 
 def get_log_feature_group(fs):
-    """Get or create the forecast log (HUDI, insert-only, one row per issue hour)."""
     return fs.get_or_create_feature_group(
         name=LOG_FG_NAME,
         version=LOG_FG_VERSION,
@@ -40,7 +32,6 @@ def get_log_feature_group(fs):
 
 
 def read_log():
-    """Return the stored forecast log as a DataFrame (empty if nothing is stored yet)."""
     fs = get_feature_store()
     try:
         df = get_log_feature_group(fs).read()
@@ -53,10 +44,6 @@ def read_log():
 
 
 def append_forecast(row):
-    """Insert one forecast row unless that issue hour is already stored.
-
-    Returns True when a row was written, False when it already existed.
-    """
     existing = read_log()
     if not existing.empty and (existing["issued_from"] == row["issued_from"]).any():
         return False
@@ -72,11 +59,6 @@ def append_forecast(row):
     return True
 
 def compare_with_actuals(log, raw):
-    """Join each logged forecast with the observation it predicted and the naive baseline.
-
-    The naive baseline for a forecast issued at time t is simply the value observed at t.
-    Forecasts whose target hour has not been observed yet are dropped.
-    """
     obs = raw.drop_duplicates(subset=["city", "time"]).set_index("time")
     pairs = {"aqi": "us_aqi", "temperature_c": "temperature_2m",
              "humidity_pct": "relative_humidity_2m", "wind_speed_kmh": "wind_speed_10m"}

@@ -1,8 +1,3 @@
-"""Weather Report agent: write a short plain-language report with a Groq LLM.
-
-The LLM only receives the forecast numbers and alerts and is told not to invent values.
-If Groq is unavailable for any reason, a deterministic template report is used instead.
-"""
 import json
 import os
 
@@ -33,7 +28,6 @@ SYSTEM_PROMPT = (
 
 
 def compass(degrees):
-    """Convert wind direction in degrees to a compass word."""
     return COMPASS[int((degrees % 360) / 45 + 0.5) % 8]
 
 AQI_BANDS = [(50, "Good"), (100, "Moderate"), (150, "Unhealthy for Sensitive Groups"),
@@ -41,7 +35,6 @@ AQI_BANDS = [(50, "Good"), (100, "Moderate"), (150, "Unhealthy for Sensitive Gro
 
 
 def aqi_category(value):
-    """US AQI category for a value (same bands as the dashboard badge)."""
     for limit, label in AQI_BANDS:
         if value <= limit:
             return label
@@ -49,7 +42,6 @@ def aqi_category(value):
 
 
 def facts_for_report(fc, alerts):
-    """The exact facts handed to the LLM (and used by the template)."""
     f = fc["forecast"]
     return {
         "forecast_time_local": fc["forecast_for_local"],
@@ -70,7 +62,6 @@ def facts_for_report(fc, alerts):
 
 
 def template_report(facts):
-    """Fallback report that needs no LLM."""
     text = (f"Forecast for {facts['forecast_time_local']}: AQI around {facts['aqi_forecast']} "
             f"({facts['aqi_forecast_category']}; now {facts['aqi_now']:.0f}, "
             f"{facts['aqi_now_category']}), temperature {facts['temperature_forecast_c']} C, "
@@ -84,7 +75,6 @@ def template_report(facts):
 
 
 def llm_report(facts):
-    """Ask Groq for the report; try each model in turn. Returns (text, model)."""
     key = os.environ.get("GROQ_API_KEY")
     if not key:
         raise RuntimeError("GROQ_API_KEY is not set")

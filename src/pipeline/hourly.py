@@ -1,17 +1,3 @@
-"""Hourly pipeline: fetch the latest data, update raw, append new labelled features.
-
-Steps:
-  1. Fetch the last PAST_DAYS days of hourly data from Open-Meteo.
-  2. Upsert them into the raw feature group (weather_raw).
-  3. Rebuild features from the full raw history and append ONLY the rows that are
-     not yet in weather_features and already have their 24h-ahead target.
-
-weather_features is insert-only: a row is written once, when its target becomes
-known. Updating existing rows fails on the hosted Hopsworks (Hudi timestamp
-merge error), so rows without a target are never stored. The latest rows
-(needed for forecasting) are computed on the fly from raw data.
-"""
-
 import time
 
 import pandas as pd
@@ -27,7 +13,6 @@ LABEL_COL = "target_us_aqi"
 
 
 def _retry(step_name, func, attempts=3, wait=90):
-    """Run `func`, retrying on any error (Hopsworks occasionally fails transiently)."""
     for attempt in range(1, attempts + 1):
         try:
             return func()
@@ -40,7 +25,6 @@ def _retry(step_name, func, attempts=3, wait=90):
 
 
 def _append_new_features():
-    """Rebuild the dataset from raw history and append rows not stored yet."""
     fs = get_feature_store()
     raw = get_raw_feature_group(fs).read()
     raw["time"] = pd.to_datetime(raw["time"], utc=True)
@@ -59,7 +43,6 @@ def _append_new_features():
 
 
 def run_hourly():
-    """Run the full hourly update and print a short summary."""
     print("Step 1/3: fetching latest data from Open-Meteo")
     recent = _retry("fetch", lambda: fetch_recent(PAST_DAYS), wait=30)
     recent.insert(0, "city", CITY.lower())

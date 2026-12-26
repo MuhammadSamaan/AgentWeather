@@ -1,4 +1,3 @@
-"""Alert agent: turn the forecast into plain-language warnings using simple thresholds."""
 from src.agents.state import log_entry
 
 AQI_BANDS = [(301, "critical", "Hazardous"), (201, "critical", "Very Unhealthy"),
@@ -6,7 +5,6 @@ AQI_BANDS = [(301, "critical", "Hazardous"), (201, "critical", "Very Unhealthy")
 
 
 def build_alerts(fc):
-    """Return a list of {type, severity, message} dictionaries for the forecast."""
     f = fc["forecast"]
     alerts = []
 

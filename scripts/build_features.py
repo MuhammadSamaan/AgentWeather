@@ -1,10 +1,3 @@
-"""Build the engineered dataset from weather_raw and store it in weather_features.
-
-Only rows that already have their 24h-ahead target are stored (insert-only design).
-
-Run from the project root:  python -m scripts.build_features
-"""
-
 import pandas as pd
 
 from src.features.engineer import build_dataset

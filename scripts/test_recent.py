@@ -1,9 +1,3 @@
-"""Sanity check for fetch_recent(): fetch the latest days and print a summary.
-
-Nothing is written to Hopsworks. Run from the project root:
-    python -m scripts.test_recent
-"""
-
 from src.ingestion.open_meteo import fetch_recent
 
 

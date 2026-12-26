@@ -1,16 +1,3 @@
-"""Classical machine-learning models for the 24 h ahead forecasts.
-
-Two model families are compared on every target:
-  * ridge - regularised linear model (needs imputing + scaling)
-  * hgb   - histogram gradient boosting trees (handles missing values natively)
-Each family has two variants:
-  * plain      - predicts the target value directly
-  * "_res"     - predicts the CHANGE from the current value (residual learning),
-                 so the model starts from the naive forecast and only learns corrections
-Wind direction is an angle, so its sin/cos components are predicted and
-converted back to degrees. Rain probability uses a classifier.
-"""
-
 import numpy as np
 from sklearn.ensemble import HistGradientBoostingClassifier, HistGradientBoostingRegressor
 from sklearn.impute import SimpleImputer
@@ -28,7 +15,6 @@ UPPER_BOUND = {"target_relative_humidity_2m": 100.0}
 
 
 def make_regressor(name):
-    """Create an untrained regressor for a base model name ('ridge' or 'hgb')."""
     if name == "ridge":
         return make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), Ridge(alpha=10.0))
     return HistGradientBoostingRegressor(
@@ -37,7 +23,6 @@ def make_regressor(name):
 
 
 def make_classifier(name):
-    """Create an untrained rain classifier (outputs probabilities)."""
     if name == "ridge":
         return make_pipeline(SimpleImputer(strategy="median"), StandardScaler(),
                              LogisticRegression(C=0.1, max_iter=3000))
@@ -47,7 +32,6 @@ def make_classifier(name):
 
 
 def _fit_predict(base, x_train, y_train, x_eval, now_train=None, now_eval=None):
-    """Fit one regressor. With `now_*` given, learn the change from the current value."""
     model = make_regressor(base)
     if now_train is None:
         model.fit(x_train, y_train)
@@ -57,7 +41,6 @@ def _fit_predict(base, x_train, y_train, x_eval, now_train=None, now_eval=None):
 
 
 def predict_regression(name, targets, train, evaluate, features):
-    """Train one model per target on `train`; return {target: predictions for `evaluate`}."""
     residual = name.endswith("_res")
     base = name[:-4] if residual else name
     x_train, x_eval = train[features], evaluate[features]
@@ -83,7 +66,6 @@ def predict_regression(name, targets, train, evaluate, features):
 
 
 def predict_rain_probability(name, train, evaluate, features, target="target_rain"):
-    """Train a rain classifier on `train`; return P(rain in 24 h) for `evaluate`."""
     model = make_classifier(name)
     model.fit(train[features], train[target].astype(int))
     return model.predict_proba(evaluate[features])[:, 1]

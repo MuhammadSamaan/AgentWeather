@@ -1,4 +1,3 @@
-"""Print which data each registered model version was trained on."""
 import os
 
 import hopsworks

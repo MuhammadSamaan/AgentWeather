@@ -1,4 +1,3 @@
-"""Explain the AQI model with SHAP (global) and LIME (single forecast)."""
 from pathlib import Path
 
 import matplotlib

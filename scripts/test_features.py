@@ -1,11 +1,3 @@
-"""Sanity check for the feature pipeline.
-
-Reads the raw feature group from Hopsworks, runs impute -> features -> targets
-and prints a summary so we can verify the dataset before training any model.
-
-Run from the project root:  python -m scripts.test_features
-"""
-
 import pandas as pd
 
 from src.features.engineer import build_dataset

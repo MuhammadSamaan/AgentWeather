@@ -1,10 +1,3 @@
-"""Exploratory data analysis (part 1): coverage, summary statistics and overview charts.
-
-Reads data/weather_raw.parquet (create it with `python -m scripts.export_raw`)
-and writes PNG charts to reports/eda/.
-Run from the project root:  python -m scripts.eda_overview
-"""
-
 from pathlib import Path
 
 import matplotlib
@@ -53,7 +46,6 @@ PRETTY_NAMES = {
 
 
 def load():
-    """Load the local raw snapshot and add local-time helper columns."""
     df = pd.read_parquet(DATA_PATH)
     local = df["time"].dt.tz_convert(LOCAL_TZ)
     df["local_hour"] = local.dt.hour
@@ -63,7 +55,6 @@ def load():
 
 
 def print_summary(df):
-    """Print coverage and per-metric summary statistics."""
     print(f"Rows: {len(df)} | {df['time'].min()} -> {df['time'].max()}")
     stats = df[ALL_NUMERIC].describe().T[["mean", "std", "min", "50%", "max"]]
     print("\nSummary statistics:")
@@ -73,7 +64,6 @@ def print_summary(df):
 
 
 def chart_timeseries(df):
-    """Daily mean of each metric over the whole period."""
     fig, axes = plt.subplots(len(METRICS), 1, figsize=(12, 2.2 * len(METRICS)), sharex=True)
     for ax, (col, (label, agg)) in zip(axes, METRICS.items()):
         daily = df.groupby("date")[col].agg(agg)
@@ -87,7 +77,6 @@ def chart_timeseries(df):
 
 
 def chart_daily_cycle(df):
-    """Average value by local hour of day (Karachi time, UTC+5)."""
     fig, axes = plt.subplots(2, 4, figsize=(14, 6))
     for ax, (col, (label, _)) in zip(axes.ravel(), METRICS.items()):
         ax.plot(df.groupby("local_hour")[col].mean(), marker="o", markersize=3)
@@ -102,7 +91,6 @@ def chart_daily_cycle(df):
 
 
 def chart_monthly(df):
-    """Seasonality: monthly mean (monthly total for precipitation)."""
     fig, axes = plt.subplots(2, 4, figsize=(14, 6))
     for ax, (col, (label, agg)) in zip(axes.ravel(), METRICS.items()):
         by_month = df.groupby(["month", df["time"].dt.year])[col].agg(agg).groupby("month").mean()
@@ -119,7 +107,6 @@ def chart_monthly(df):
 
 
 def chart_distributions(df):
-    """Histogram of every forecast metric."""
     fig, axes = plt.subplots(2, 4, figsize=(14, 6))
     for ax, (col, (label, _)) in zip(axes.ravel(), METRICS.items()):
         values = df[col]
@@ -137,7 +124,6 @@ def chart_distributions(df):
 
 
 def chart_correlation(df):
-    """Correlation heatmap across all numeric columns."""
     corr = df[ALL_NUMERIC].corr()
     labels = [PRETTY_NAMES.get(c, c) for c in corr.columns]
     fig, ax = plt.subplots(figsize=(10, 8))

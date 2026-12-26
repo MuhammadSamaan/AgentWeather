@@ -1,11 +1,3 @@
-"""Backfill historical observations into the Hopsworks feature store.
-
-Usage:
-    python -m scripts.backfill START_DATE END_DATE
-Example:
-    python -m scripts.backfill 2025-01-01 2025-01-10
-"""
-
 import sys
 
 from src.config import CITY

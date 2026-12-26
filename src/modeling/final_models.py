@@ -1,9 +1,3 @@
-"""Fit, save and use the final deployment models (one bundle for all targets).
-
-The model chosen per target comes from reports/model_selection_val.csv (validation
-only); the rain model and threshold come from reports/rain_test.csv. The bundle is
-trained on ALL labelled rows, because evaluation is already finished.
-"""
 from pathlib import Path
 
 import numpy as np
@@ -19,12 +13,10 @@ RAIN_TARGET = "target_rain"
 
 
 def _split_name(name):
-    """'hgb_res' -> ('hgb', True); 'ridge' -> ('ridge', False)."""
     return (name[:-4], True) if name.endswith("_res") else (name, False)
 
 
 def fit_bundle(df, features):
-    """Train the chosen model for every target plus the rain classifier."""
     selection = pd.read_csv(SELECTION_CSV)
     chosen = selection[selection["chosen"]].set_index("target")["model"].to_dict()
     bundle = {"features": features, "targets": {},
@@ -62,7 +54,6 @@ def fit_bundle(df, features):
 
 
 def predict_bundle(bundle, rows):
-    """Return a DataFrame of 24 h ahead forecasts for the given feature rows."""
     x = rows[bundle["features"]]
     out = pd.DataFrame(index=rows.index)
     for target, spec in bundle["targets"].items():

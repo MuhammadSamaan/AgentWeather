@@ -1,4 +1,3 @@
-"""AgentWeather dashboard: 24 h ahead weather and air-quality forecast for Karachi."""
 import os
 import sys
 from pathlib import Path
@@ -32,12 +31,10 @@ st.markdown(
 
 
 def compass_short(deg):
-    """Short compass label (N, NE, ...) so the metric card never gets cut off."""
     return ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][int((deg + 22.5) // 45) % 8]
 
 
 def signed(value, digits):
-    """Format a signed delta; adding 0.0 turns -0.0 into 0.0."""
     value = round(value, digits) + 0.0
     return f"{value:+.{digits}f}"
 
@@ -51,7 +48,6 @@ def aqi_label(value):
 
 
 def aqi_color(value):
-    """Standard US AQI colour for a value."""
     for limit, color in [(50, "#2ECC71"), (100, "#D4AC0D"), (150, "#E67E22"),
                          (200, "#E74C3C"), (300, "#8E44AD")]:
         if value <= limit:
@@ -82,7 +78,6 @@ def get_package():
 
 @st.cache_data(ttl=3600)
 def get_model_info():
-    """Registry info for the status tab; None if the registry is unreachable."""
     try:
         return load_model_info()
     except Exception:
@@ -91,7 +86,6 @@ def get_model_info():
 
 @st.cache_data(ttl=1800)
 def get_log_summary():
-    """Number of stored forecasts and the first/last issue time; None if unavailable."""
     try:
         from src.store.forecast_log import read_log
         log = read_log()
@@ -104,7 +98,6 @@ def get_log_summary():
 
 @st.cache_data(ttl=1800)
 def get_pairs():
-    """Logged forecasts joined with actual observations; None if unavailable."""
     try:
         from src.store.forecast_log import compare_with_actuals, read_log
         return compare_with_actuals(read_log(), get_raw())
@@ -115,7 +108,6 @@ LABEL = "#9CA3AF"  # neutral grey, readable on both light and dark themes
 
 
 def centered(text, size="1.05rem", weight=600, opacity=1.0):
-    """Centered text line that follows the app theme (light or dark)."""
     st.markdown(f"<div style='text-align:center;font-size:{size};font-weight:{weight};"
                 f"opacity:{opacity};margin:0.35rem 0'>{text}</div>", unsafe_allow_html=True)
 
@@ -124,7 +116,6 @@ LOCAL_TZ = "Asia/Karachi"
 
 
 def line_chart(frame):
-    """Line chart whose y-axis fits the data instead of always starting at zero."""
     long = frame.reset_index().melt(frame.index.name or "index", var_name="series", value_name="value")
     time_col = long.columns[0]
     many = frame.shape[1] > 1
@@ -138,7 +129,6 @@ def line_chart(frame):
 
 
 def pretty_log(rows):
-    """Turn raw agent log rows into a readable table (Karachi time)."""
     log = pd.DataFrame(rows)
     log["time"] = (pd.to_datetime(log["time"], utc=True)
                    .dt.tz_convert(LOCAL_TZ).dt.strftime("%d %b, %H:%M:%S"))
@@ -149,7 +139,6 @@ def pretty_log(rows):
         
         
 def importance_chart(series):
-    """Horizontal bars of average SHAP effect, largest on top."""
     data = pd.DataFrame({"feature": series.index, "value": series.values})
     base = alt.Chart(data).encode(
         y=alt.Y("feature:N", sort=None, title=None,
@@ -163,7 +152,6 @@ def importance_chart(series):
 
 
 def lime_chart(table):
-    """Green bars push the forecast up, red bars push it down."""
     low = min(table["weight"].min(), 0)
     span = table["weight"].max() - low
     base = alt.Chart(table).encode(

@@ -1,11 +1,3 @@
-"""Exploratory data analysis (part 2): wind direction rose and persistence analysis.
-
-Reads data/weather_raw.parquet and writes PNG charts to reports/eda/.
-Also prints the accuracy of the naive "same value as 24 hours ago" forecast,
-which is the baseline every model must beat.
-Run from the project root:  python -m scripts.eda_patterns
-"""
-
 from pathlib import Path
 
 import matplotlib
@@ -37,14 +29,12 @@ SEASONS = {
 
 
 def load():
-    """Load the local raw snapshot, sorted by time, with a local month column."""
     df = pd.read_parquet(DATA_PATH).sort_values("time").reset_index(drop=True)
     df["month"] = df["time"].dt.tz_convert(LOCAL_TZ).dt.month
     return df
 
 
 def chart_wind_rose(df):
-    """Polar histogram of wind direction (where the wind comes FROM) per season."""
     bins = np.linspace(0, 360, 17)  # 16 compass sectors of 22.5 degrees
     centers = np.deg2rad((bins[:-1] + bins[1:]) / 2)
     fig, axes = plt.subplots(1, 2, subplot_kw={"projection": "polar"}, figsize=(11, 5))
@@ -62,13 +52,11 @@ def chart_wind_rose(df):
 
 
 def autocorrelation(series, max_lag):
-    """Pearson correlation of a series with itself shifted by 1..max_lag hours."""
     values = series.to_numpy(dtype=float)
     return [np.corrcoef(values[:-k], values[k:])[0, 1] for k in range(1, max_lag + 1)]
 
 
 def chart_autocorrelation(df):
-    """Autocorrelation of each metric for lags up to 72 hours."""
     lags = np.arange(1, MAX_LAG + 1)
     fig, ax = plt.subplots(figsize=(11, 5))
     for col, label in METRICS.items():
@@ -86,7 +74,6 @@ def chart_autocorrelation(df):
 
 
 def naive_baseline_table(df):
-    """Accuracy of forecasting 'value 24 h from now = value now' for every metric."""
     rows = []
     for col, label in METRICS.items():
         actual = df[col].shift(-HORIZON)

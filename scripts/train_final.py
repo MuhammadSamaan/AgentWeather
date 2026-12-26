@@ -1,4 +1,3 @@
-"""Train the final deployment bundle on all labelled data and save it locally."""
 from pathlib import Path
 
 import joblib

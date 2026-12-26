@@ -1,7 +1,3 @@
-"""Train a multi-output MLP (residual targets, circular wind direction) and compare with naive.
-
-Evaluation is on the VALIDATION window only (the test window stays untouched).
-"""
 import time
 
 import numpy as np
@@ -21,12 +17,10 @@ DIR = "wind_direction_10m"
 
 
 def circ_diff(a, b):
-    """Smallest signed angle difference in degrees."""
     return (a - b + 180.0) % 360.0 - 180.0
 
 
 def residual_targets(df, plain):
-    """Return a frame of targets expressed as change from the current value."""
     out = pd.DataFrame(index=df.index)
     for t in plain:
         out[t] = df[t] - df[t.replace("target_", "")]

@@ -1,5 +1,3 @@
-"""Naive baseline: forecast for t + 24 h = the value observed at t (same hour yesterday)."""
-
 import numpy as np
 import pandas as pd
 
@@ -17,12 +15,10 @@ RAIN_THRESHOLD_MM = 0.1
 
 
 def circular_diff(pred, actual):
-    """Smallest signed angle between two directions in degrees (-180..180)."""
     return (pred - actual + 180) % 360 - 180
 
 
 def regression_report(df):
-    """RMSE, MAE and R2 of the naive forecast for every regression target."""
     rows = []
     for target, source in NAIVE_SOURCE.items():
         actual, pred = df[target], df[source]
@@ -42,7 +38,6 @@ def regression_report(df):
 
 
 def rain_report(df):
-    """Precision / recall of the naive rain forecast ('raining now' => 'rain tomorrow')."""
     pred = (df["precipitation"] >= RAIN_THRESHOLD_MM).astype(int)
     actual = df["target_rain"].astype(int)
     tp = int(((pred == 1) & (actual == 1)).sum())

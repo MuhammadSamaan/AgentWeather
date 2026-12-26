@@ -1,10 +1,3 @@
-"""Retrain the model bundle when needed; promote it only if it passes a holdout check.
-
-Retraining runs when drift is detected, when the current model is older than MAX_AGE_DAYS,
-or when --force is given. The candidate is first trained WITHOUT the last HOLDOUT_DAYS days
-and scored on them. Only a candidate that beats the naive baseline on enough metrics and
-stays close to the reference AQI error is retrained on all data and registered.
-"""
 import argparse
 from pathlib import Path
 
@@ -31,7 +24,6 @@ REFERENCE_CSV = "reports/metrics_test.csv"
 
 
 def rmse(target, actual, pred):
-    """RMSE ignoring missing values; wind direction uses circular differences."""
     actual, pred = np.asarray(actual, float), np.asarray(pred, float)
     ok = np.isfinite(actual) & np.isfinite(pred)
     err = pred[ok] - actual[ok]
@@ -41,7 +33,6 @@ def rmse(target, actual, pred):
 
 
 def holdout_check(df, features):
-    """Train a candidate without the last days, score it on them. Returns (passed, metrics)."""
     holdout_start = df["time"].max() - pd.Timedelta(days=HOLDOUT_DAYS)
     train = df[df["time"] <= holdout_start - GAP]
     holdout = df[df["time"] > holdout_start].dropna(subset=["target_us_aqi"])

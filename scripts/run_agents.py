@@ -1,4 +1,3 @@
-"""Run the agent graph once, print the result and append it to logs/agent_runs.jsonl."""
 import json
 from datetime import datetime, timezone
 from pathlib import Path

@@ -1,11 +1,3 @@
-"""Multi-output neural network (MLP) forecaster.
-
-One network learns all regression targets together. Targets are expressed as the
-CHANGE from the current value (residual learning) and wind direction is learned
-as sin/cos components, then converted back to degrees. Several seeds are averaged
-for a more stable forecast.
-"""
-
 import warnings
 
 import numpy as np
@@ -23,7 +15,6 @@ SEEDS = (0, 1, 2)
 
 
 def _residual_frame(df, plain, with_direction):
-    """Targets as change from the current value (+ sin/cos change for direction)."""
     out = pd.DataFrame(index=df.index)
     for t in plain:
         out[t] = df[t] - df[NAIVE_SOURCE[t]]
@@ -36,7 +27,6 @@ def _residual_frame(df, plain, with_direction):
 
 
 def predict_mlp(targets, train, evaluate, features, seeds=SEEDS):
-    """Train the MLP on `train`; return {target: predictions for `evaluate`}."""
     plain = [t for t in targets if t != DIRECTION_TARGET]
     with_direction = DIRECTION_TARGET in targets
     y_train = _residual_frame(train, plain, with_direction)

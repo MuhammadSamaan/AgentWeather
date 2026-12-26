@@ -1,5 +1,3 @@
-"""Compute the latest 24h-ahead forecast and store it in the forecast log."""
-
 import pandas as pd
 
 from src.agents.forecast_tool import get_latest_forecast

@@ -1,10 +1,3 @@
-"""Train Ridge and HistGradientBoosting models and compare them with the naive baseline.
-
-Models are trained on the TRAIN split and judged on the VALIDATION split.
-The TEST split is kept untouched for the final evaluation.
-Run from the project root:  python -m scripts.train_ml
-"""
-
 import time
 
 import pandas as pd

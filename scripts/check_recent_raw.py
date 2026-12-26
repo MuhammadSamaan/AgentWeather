@@ -1,4 +1,3 @@
-"""Check missing values in the last 7 days of data used by the dashboard."""
 import pandas as pd
 
 from src.agents.forecast_tool import load_recent_raw

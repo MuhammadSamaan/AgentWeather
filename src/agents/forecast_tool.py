@@ -1,7 +1,3 @@
-"""Forecast tool: build the freshest feature row from raw data and predict 24 h ahead.
-
-Shared by the Forecast agent, the Alert agent and the dashboard.
-"""
 import os
 from pathlib import Path
 
@@ -33,10 +29,6 @@ OUTPUT_NAMES = {
 
 
 def load_bundle():
-    """Download the latest model version from the registry.
-
-    The local file is only a fallback for when the registry cannot be reached.
-    """
     try:
         load_dotenv()
         project = hopsworks.login(host=os.environ["HOPSWORKS_HOST"],
@@ -53,7 +45,6 @@ def load_bundle():
 
 
 def load_model_info():
-    """Return version, registration time and version count of the latest registered model."""
     load_dotenv()
     project = hopsworks.login(host=os.environ["HOPSWORKS_HOST"],
                               project=os.environ["HOPSWORKS_PROJECT"],
@@ -70,7 +61,6 @@ def load_model_info():
 
 
 def load_recent_raw():
-    """Stored raw data plus a live Open-Meteo fetch, deduplicated, last HISTORY_DAYS days."""
     raw = get_raw_feature_group(get_feature_store()).read()
     raw["time"] = pd.to_datetime(raw["time"], utc=True)
 
@@ -89,14 +79,12 @@ def load_recent_raw():
 
 
 def latest_feature_row(raw=None):
-    """Return the newest hour (features only, no label yet) built from recent raw data."""
     raw = load_recent_raw() if raw is None else raw
     dataset, _ = build_dataset(raw)
     return dataset.sort_values("time").tail(1)
 
 
 def get_latest_forecast(bundle=None, raw=None):
-    """Return the 24 h ahead forecast issued from the newest available hour."""
     bundle = bundle or load_bundle()
     row = latest_feature_row(raw)
     missing = set(bundle["features"]) - set(row.columns)

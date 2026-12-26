@@ -1,5 +1,3 @@
-"""Hopsworks helpers for the engineered feature group (weather_features)."""
-
 import pandas as pd
 
 from src.store.hopsworks_client import get_feature_store, insert_checked
@@ -10,7 +8,6 @@ KEY_COLS = ["city", "time"]
 
 
 def get_features_feature_group(fs):
-    """Get or create the engineered feature group (HUDI, upsert on city + time)."""
     return fs.get_or_create_feature_group(
         name=FEATURES_FG_NAME,
         version=FEATURES_FG_VERSION,
@@ -23,7 +20,6 @@ def get_features_feature_group(fs):
 
 
 def insert_features(df):
-    """Cast numeric columns to float64 and upsert the dataset into Hopsworks."""
     df = df.copy()
     df["time"] = pd.to_datetime(df["time"], utc=True)
     for col in df.columns:

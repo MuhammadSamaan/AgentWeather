@@ -1,5 +1,3 @@
-"""Evaluation metrics for the regression targets and the rain classifier."""
-
 import numpy as np
 from sklearn.metrics import average_precision_score, brier_score_loss, roc_auc_score
 
@@ -7,7 +5,6 @@ from src.modeling.baseline import circular_diff
 
 
 def regression_metrics(actual, pred, circular=False):
-    """Return RMSE, MAE and R2 (R2 is NaN for angles)."""
     actual, pred = np.asarray(actual, dtype=float), np.asarray(pred, dtype=float)
     if circular:
         err = circular_diff(pred, actual)
@@ -19,7 +16,6 @@ def regression_metrics(actual, pred, circular=False):
 
 
 def best_f1_threshold(y_true, prob):
-    """Probability threshold that maximises F1 (used to turn probabilities into yes/no)."""
     best_thr, best_f1 = 0.5, -1.0
     for thr in np.linspace(0.05, 0.95, 91):
         pred = prob >= thr
@@ -33,7 +29,6 @@ def best_f1_threshold(y_true, prob):
 
 
 def classification_metrics(y_true, prob, threshold):
-    """Probability quality (PR-AUC, ROC-AUC, Brier) and precision/recall at `threshold`."""
     y_true = np.asarray(y_true, dtype=int)
     pred = prob >= threshold
     tp = int(np.sum(pred & (y_true == 1)))

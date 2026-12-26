@@ -1,5 +1,3 @@
-"""Read back the raw feature group from Hopsworks and run basic integrity checks."""
-
 import pandas as pd
 
 from src.store.hopsworks_client import RAW_FG_NAME, RAW_FG_VERSION, get_feature_store

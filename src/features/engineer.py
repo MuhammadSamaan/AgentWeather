@@ -1,9 +1,3 @@
-"""Imputation, feature engineering and target creation for AgentWeather.
-
-Leakage rule: every feature at hour t uses only information available at or
-before hour t. Targets are the observed values 24 hours later (t + 24h).
-"""
-
 import numpy as np
 import pandas as pd
 
@@ -37,15 +31,6 @@ ROLL_WINDOWS = (6, 24)
 
 
 def impute(df):
-    """Fill missing values and return (clean_df, report).
-
-    Strategy (documented for the report):
-      1. Re-index to a complete hourly UTC index so hidden gaps become visible.
-      2. Smooth metrics (temperature, humidity): time interpolation, max 6 h.
-      3. Spiky/circular metrics (wind, AQI, pollutants, UV): forward fill, max 3 h.
-      4. Anything still missing: value from the same hour yesterday (past data only).
-      5. Precipitation: still-missing hours are assumed dry (0 mm).
-    """
     df = df.sort_values("time").copy()
     city = df["city"].iloc[0]
     df = df.set_index("time")
@@ -70,7 +55,6 @@ def impute(df):
 
 
 def add_features(df):
-    """Add calendar, wind-vector, lag, rolling and rate-of-change features."""
     df = df.sort_values("time").reset_index(drop=True)
     t = df["time"]
 
@@ -102,7 +86,6 @@ def add_features(df):
 
 
 def add_targets(df):
-    """Add target_* columns: the observed value 24 h ahead (last 24 rows stay NaN)."""
     df = df.sort_values("time").reset_index(drop=True)
     targets = {f"target_{c}": df[c].shift(-HORIZON_HOURS) for c in MODEL_METRICS}
     df = pd.concat([df, pd.DataFrame(targets)], axis=1)
@@ -112,7 +95,6 @@ def add_targets(df):
 
 
 def build_dataset(raw_df):
-    """Run the full pipeline: impute -> features -> targets. Returns (dataset, report)."""
     clean, report = impute(raw_df)
     dataset = add_targets(add_features(clean))
     return dataset, report

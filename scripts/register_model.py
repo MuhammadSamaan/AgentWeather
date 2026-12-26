@@ -1,4 +1,3 @@
-"""Upload the trained model bundle and its metrics to the Hopsworks model registry."""
 import os
 import shutil
 from pathlib import Path
@@ -15,7 +14,6 @@ DEFAULT_DESCRIPTION = ("AgentWeather 24h-ahead Karachi forecasts: AQI, temperatu
 
 
 def flat_metrics():
-    """Flatten the test-set metrics into {name: value} for the registry."""
     metrics = {}
     reg = pd.read_csv("reports/metrics_test.csv")
     for _, row in reg.iterrows():
@@ -30,7 +28,6 @@ def flat_metrics():
 
 
 def register(metrics, description=DEFAULT_DESCRIPTION):
-    """Upload models/weather_bundle.joblib as a new registry version; return the version."""
     load_dotenv()
     project = hopsworks.login(host=os.environ["HOPSWORKS_HOST"],
                               project=os.environ["HOPSWORKS_PROJECT"],
