@@ -33,16 +33,23 @@ OUTPUT_NAMES = {
 
 
 def load_bundle():
-    """Load the model bundle from disk, or download the latest version from the registry."""
-    if LOCAL_BUNDLE.exists():
-        return joblib.load(LOCAL_BUNDLE)
-    load_dotenv()
-    project = hopsworks.login(host=os.environ["HOPSWORKS_HOST"],
-                              project=os.environ["HOPSWORKS_PROJECT"],
-                              api_key_value=os.environ["HOPSWORKS_API_KEY"])
-    registry = project.get_model_registry()
-    latest = max(registry.get_models(MODEL_NAME), key=lambda m: m.version)
-    return joblib.load(Path(latest.download()) / LOCAL_BUNDLE.name)
+    """Download the latest model version from the registry.
+
+    The local file is only a fallback for when the registry cannot be reached.
+    """
+    try:
+        load_dotenv()
+        project = hopsworks.login(host=os.environ["HOPSWORKS_HOST"],
+                                  project=os.environ["HOPSWORKS_PROJECT"],
+                                  api_key_value=os.environ["HOPSWORKS_API_KEY"])
+        registry = project.get_model_registry()
+        latest = max(registry.get_models(MODEL_NAME), key=lambda m: m.version)
+        return joblib.load(Path(latest.download()) / LOCAL_BUNDLE.name)
+    except Exception as exc:
+        if LOCAL_BUNDLE.exists():
+            print(f"WARNING: registry not reachable ({exc}); using the local model file.")
+            return joblib.load(LOCAL_BUNDLE)
+        raise
 
 
 def load_model_info():

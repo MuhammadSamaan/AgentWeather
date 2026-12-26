@@ -1,7 +1,6 @@
 """Explain the AQI model with SHAP (global) and LIME (single forecast)."""
 from pathlib import Path
 
-import joblib
 import matplotlib
 import pandas as pd
 
@@ -12,6 +11,7 @@ import shap
 from lime.lime_tabular import LimeTabularExplainer
 
 from src.labels import pretty_feature
+from src.agents.forecast_tool import load_bundle
 from src.modeling.data import TEST_START, feature_columns, load_features
 
 TARGET = "target_us_aqi"
@@ -23,7 +23,7 @@ def main():
     df = load_features(refresh=True)  # to use the newest features from Hopsworks
     features = feature_columns(df)
     names = [pretty_feature(c) for c in features]  # readable names for the charts
-    bundle = joblib.load("models/weather_bundle.joblib")
+    bundle = load_bundle()  # same model the dashboard uses (latest registry version)
     model = bundle["targets"][TARGET]["models"][0]  # AQI hgb regressor
 
     # ---------- SHAP: which features matter overall ----------
