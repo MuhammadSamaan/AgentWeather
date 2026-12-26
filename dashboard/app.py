@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # make `src` importable
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # make `ui_parts` importable
 
 import pandas as pd
 import streamlit as st
@@ -18,41 +19,13 @@ except Exception:
 from src.agents.alert_agent import alert_agent
 from src.agents.drift_agent import drift_agent
 from src.agents.forecast_tool import (get_latest_forecast, load_bundle, load_model_info, load_recent_raw)
-from src.agents.report_agent import compass, report_agent
+from src.agents.report_agent import report_agent
 from src.config import PRETTY_NAMES
 from src.labels import METRIC_COLUMNS, MODEL_NAMES
+from ui_parts import render_overview
 
 LOCAL_TZ = "Asia/Karachi"
 st.set_page_config(page_title="AgentWeather Karachi", page_icon="🌤️", layout="wide")
-
-st.markdown(
-    "<style>@media (max-width: 640px) { h1 { font-size: 1.8rem !important; } }</style>",
-    unsafe_allow_html=True)
-
-
-def compass_short(deg):
-    return ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][int((deg + 22.5) // 45) % 8]
-
-
-def signed(value, digits):
-    value = round(value, digits) + 0.0
-    return f"{value:+.{digits}f}"
-
-
-def aqi_label(value):
-    for limit, label in [(50, "Good"), (100, "Moderate"), (150, "Unhealthy for Sensitive Groups"),
-                         (200, "Unhealthy"), (300, "Very Unhealthy")]:
-        if value <= limit:
-            return label
-    return "Hazardous"
-
-
-def aqi_color(value):
-    for limit, color in [(50, "#2ECC71"), (100, "#D4AC0D"), (150, "#E67E22"),
-                         (200, "#E74C3C"), (300, "#8E44AD")]:
-        if value <= limit:
-            return color
-    return "#7E0023"
 
 
 @st.cache_resource(ttl=6 * 3600)
@@ -112,9 +85,6 @@ def centered(text, size="1.05rem", weight=600, opacity=1.0):
                 f"opacity:{opacity};margin:0.35rem 0'>{text}</div>", unsafe_allow_html=True)
 
 
-LOCAL_TZ = "Asia/Karachi"
-
-
 def line_chart(frame):
     long = frame.reset_index().melt(frame.index.name or "index", var_name="series", value_name="value")
     time_col = long.columns[0]
@@ -136,8 +106,8 @@ def pretty_log(rows):
     log["level"] = log["level"].str.capitalize()
     return log[["time", "agent", "level", "message"]].rename(columns={
         "time": "Time (Karachi)", "agent": "Agent", "level": "Level", "message": "Message"})
-        
-        
+
+
 def importance_chart(series):
     data = pd.DataFrame({"feature": series.index, "value": series.values})
     base = alt.Chart(data).encode(
@@ -168,47 +138,12 @@ def lime_chart(table):
     return (bars + up + down).properties(height=34 * len(table) + 40)
 
 
-st.title("🌤️ AgentWeather: Karachi 24-hour forecast")
+package = get_package()
+render_overview(package, get_raw())
+
 if st.button("Refresh data"):
     st.cache_data.clear()
     st.rerun()
-
-package = get_package()
-fc, f = package["forecast"], package["forecast"]["forecast"]
-st.caption(f"Latest data hour: {fc['issued_from_local'][:16]} (Karachi time) | "
-           f"Forecast for: {fc['forecast_for_local'][:16]} | "
-           f"Model trained until: {package['trained_until'][:16]} UTC")
-
-for alert in package["alerts"]:
-    {"critical": st.error, "warning": st.warning}.get(alert["severity"], st.info)(alert["message"])
-if not package["alerts"]:
-    st.success("No alerts: conditions are expected to be normal.")
-
-row1 = st.columns(4)
-row1[0].metric("Air quality (US AQI)", f"{f['aqi']:.0f}",
-               f"{signed(f['aqi'] - fc['current']['aqi'], 0)} vs now",
-               delta_color="inverse")
-
-row1[0].markdown(
-    f"<span style='background:{aqi_color(f['aqi'])};color:#fff;padding:2px 10px;"
-    f"border-radius:12px;font-size:0.85rem'>{aqi_label(f['aqi'])}</span>",
-    unsafe_allow_html=True)
-
-
-row1[1].metric("Temperature", f"{f['temperature_c']:.1f} °C",
-               f"{signed(f['temperature_c'] - fc['current']['temperature_c'], 1)} vs now",
-               delta_color="off")
-row1[2].metric("Humidity", f"{f['humidity_pct']:.0f} %")
-row1[3].metric("UV index", f"{f['uv_index']:.1f}")
-row2 = st.columns(4)
-row2[0].metric("Wind speed", f"{f['wind_speed_kmh']:.1f} km/h")
-row2[1].metric("Wind from", f"{compass_short(f['wind_direction_deg'])} ({f['wind_direction_deg']:.0f}°)")
-row2[2].metric("Chance of rain", f"{fc['rain_probability']:.0%}")
-row2[3].metric("Expected rain", f"{f['precipitation_mm']:.1f} mm")
-
-st.subheader("Weather report")
-st.write(package["report"])
-st.caption(f"Written by: {package['report_source']}")
 
 tab_history, tab_quality, tab_explain, tab_agents, tab_check, tab_status = st.tabs(
     ["Last 7 days", "Model quality", "Explainability", "Agents and drift",
