@@ -241,7 +241,7 @@ with tab_status:
 
     st.markdown("**Automation**")
     st.markdown(
-        "- **Hourly:** fetch new data, update the feature store, log the 24 h forecast.\n"
+        "- **Scheduled (every few hours):** fetch new data, update the feature store, log the 24 h forecast.\n"
         "- **Daily check:** the drift agent compares recent data with the training period "
         "and the model's accuracy with its test score.\n"
         "- **Retraining triggers:** drift detected, or the model is 7 days old.\n"
