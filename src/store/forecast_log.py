@@ -1,6 +1,8 @@
+import time
+
 import pandas as pd
 
-from src.store.hopsworks_client import get_feature_store
+from src.store.hopsworks_client import get_feature_store, insert_checked
 
 LOG_FG_NAME = "forecast_log"
 LOG_FG_VERSION = 1
@@ -55,8 +57,15 @@ def append_forecast(row):
         df[col] = df[col].astype("float64")
 
     fs = get_feature_store()
-    get_log_feature_group(fs).insert(df, write_options={"wait_for_job": True})
+    fg = get_log_feature_group(fs)
+    try:
+        insert_checked(fg, df, "forecast_log")
+    except Exception as exc:
+        print(f"forecast_log insert failed once ({exc.__class__.__name__}); retrying in 60 seconds")
+        time.sleep(60)
+        insert_checked(fg, df, "forecast_log")
     return True
+    
 
 def compare_with_actuals(log, raw):
     obs = raw.drop_duplicates(subset=["city", "time"]).set_index("time")
