@@ -23,7 +23,7 @@ from src.agents.report_agent import report_agent
 from src.config import PRETTY_NAMES
 from src.labels import METRIC_COLUMNS, MODEL_NAMES
 from src.store.agent_logs import CALL_LOG, DRIFT_LOG, FAILURE_LOG, read_table
-from ui_parts import render_agent_panels, render_eda, render_overview
+from ui_parts import render_agent_panels, render_eda, render_families, render_overview
 
 LOCAL_TZ = "Asia/Karachi"
 st.set_page_config(page_title="AgentWeather Karachi", page_icon="🌤️", layout="wide")
@@ -196,6 +196,8 @@ with tab_quality:
         "naive_precision": "Naive precision", "naive_recall": "Naive recall"})
     st.dataframe(rain, hide_index=True, column_config={
         c: st.column_config.NumberColumn(c, format="%.3f") for c in rain.columns if c != "Model"})
+    
+    render_families()
 
 with tab_explain:
     centered("What drives the AQI forecast", "1.4rem", 700)
@@ -227,7 +229,7 @@ with tab_agents:
         st.write("Retraining recommended:", (result.get("drift") or {}).get("retrain"))
         st.json((result.get("drift") or {}).get("data", {}).get("psi", {}))
         st.dataframe(pretty_log(result["log"]), hide_index=True)
-        
+
 
 with tab_status:
     info = get_model_info()

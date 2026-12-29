@@ -1,0 +1,31 @@
+family,model,target,RMSE,MAE,R2,naive_RMSE,vs_naive_pct,n
+Baseline,naive,us_aqi,15.498,10.727,0.422,15.498,0.0,1445
+Classical ML,ridge_res,us_aqi,12.166,8.665,0.644,15.498,21.5,1445
+Classical ML,hgb_res,us_aqi,11.955,8.283,0.656,15.498,22.864,1445
+Neural network (scikit-learn),mlp,us_aqi,12.15,8.52,0.645,15.498,21.606,1445
+Statistical,sarimax,us_aqi,15.13,10.895,0.45,15.498,2.378,1445
+Deep learning (PyTorch),lstm,us_aqi,13.862,10.027,0.538,15.498,10.556,1445
+Baseline,naive,temperature_2m,1.226,0.804,0.929,1.226,0.0,1445
+Classical ML,ridge_res,temperature_2m,1.152,0.773,0.937,1.226,5.996,1445
+Classical ML,hgb_res,temperature_2m,1.142,0.752,0.939,1.226,6.826,1445
+Neural network (scikit-learn),mlp,temperature_2m,1.178,0.788,0.935,1.226,3.919,1445
+Statistical,sarimax,temperature_2m,1.368,0.955,0.912,1.226,-11.573,1445
+Deep learning (PyTorch),lstm,temperature_2m,1.161,0.771,0.937,1.226,5.288,1445
+Baseline,naive,relative_humidity_2m,11.463,7.386,0.676,11.463,0.0,1445
+Classical ML,ridge_res,relative_humidity_2m,10.39,7.454,0.733,11.463,9.361,1445
+Classical ML,hgb_res,relative_humidity_2m,10.496,7.318,0.728,11.463,8.439,1445
+Neural network (scikit-learn),mlp,relative_humidity_2m,10.809,7.622,0.711,11.463,5.706,1445
+Statistical,sarimax,relative_humidity_2m,11.072,8.036,0.697,11.463,3.413,1445
+Deep learning (PyTorch),lstm,relative_humidity_2m,10.577,7.501,0.724,11.463,7.728,1445
+Baseline,naive,uv_index,0.496,0.183,0.965,0.496,0.0,1445
+Classical ML,ridge_res,uv_index,0.444,0.18,0.972,0.496,10.562,1445
+Classical ML,hgb_res,uv_index,0.44,0.172,0.973,0.496,11.329,1445
+Neural network (scikit-learn),mlp,uv_index,0.44,0.174,0.973,0.496,11.338,1445
+Statistical,sarimax,uv_index,0.491,0.2,0.966,0.496,1.083,1445
+Deep learning (PyTorch),lstm,uv_index,0.488,0.194,0.966,0.496,1.676,1445
+Baseline,naive,wind_speed_10m,3.638,2.703,0.348,3.638,0.0,1445
+Classical ML,ridge_res,wind_speed_10m,3.171,2.38,0.505,3.638,12.83,1445
+Classical ML,hgb_res,wind_speed_10m,3.184,2.426,0.501,3.638,12.484,1445
+Neural network (scikit-learn),mlp,wind_speed_10m,3.237,2.486,0.484,3.638,11.029,1445
+Statistical,sarimax,wind_speed_10m,3.68,2.887,0.333,3.638,-1.136,1445
+Deep learning (PyTorch),lstm,wind_speed_10m,3.669,2.835,0.337,3.638,-0.839,1445

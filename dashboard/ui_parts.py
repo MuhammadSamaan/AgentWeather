@@ -336,3 +336,41 @@ def render_agent_panels(calls, failures, drift):
             st.dataframe(view, hide_index=True, width="stretch")
         st.caption("Data drift uses PSI (a score of 0.25 or more is a significant shift). Model "
                    "drift compares the recent AQI error with the error on the test period.")
+
+FAMILY_MODELS = {
+    "naive": "Naive (same as 24 h ago)",
+    "sarimax": "SARIMAX",
+    "ridge_res": "Ridge regression",
+    "hgb_res": "Gradient boosting",
+    "mlp": "Neural network (MLP)",
+    "lstm": "LSTM",
+}
+
+
+def render_families(path="reports/model_families.csv"):
+    file = Path(path)
+    if not file.exists():
+        return
+    data = pd.read_csv(file)
+    data["target"] = data["target"].map(PRETTY_NAMES)
+    data["model"] = data["model"].map(FAMILY_MODELS)
+    st.markdown("**Model families compared**")
+    st.write("Statistical (SARIMAX), classical machine learning (Ridge, gradient boosting), "
+             "a scikit-learn neural network and a deep-learning LSTM, all tested on the same "
+             "2026 forecasts. Each number is how much better the model is than the naive "
+             "baseline, in percent (higher is better, negative means worse).")
+    gain = data[data["model"] != FAMILY_MODELS["naive"]].pivot(
+        index="model", columns="target", values="vs_naive_pct")
+    gain = gain.reindex([m for m in FAMILY_MODELS.values() if m in gain.index]).round(1)
+    gain.index.name = "Model"
+    gain.columns.name = None
+    st.dataframe(gain, column_config={
+        c: st.column_config.NumberColumn(c, format="%.1f") for c in gain.columns})
+    with st.expander("Full results (RMSE, MAE, R²)"):
+        full = data.rename(columns={
+            "family": "Family", "model": "Model", "target": "Target", "R2": "R²",
+            "naive_RMSE": "Naive RMSE", "vs_naive_pct": "Better than naive (%)",
+            "n": "Forecasts"})
+        st.dataframe(full, hide_index=True)
+    st.caption("Evaluated at every sixth hour of 2026. SARIMAX and the LSTM were run as local "
+               "experiments, the deployed models are the best of the others.")
