@@ -30,16 +30,17 @@ def get_raw_feature_group(fs):
         time_travel_format="HUDI",
     )
 
-def insert_checked(fg, df, name):
+def insert_checked(fg, df, name, wait=True):
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        fg.insert(df, write_options={"wait_for_job": True})
+        fg.insert(df, write_options={"wait_for_job": wait})
     for item in caught:
         if "already running" in str(item.message):
             raise RuntimeError(
                 f"{name}: the materialization job is already running (possibly stuck), so "
                 "new rows were not written to the offline store. Stop the stuck execution "
                 "in the Hopsworks Jobs page and run again.")
+
 
 def insert_raw(df):
     df = df.copy()

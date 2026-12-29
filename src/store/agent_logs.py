@@ -49,23 +49,25 @@ def _feature_group(fs, name):
         primary_key=[KEYS[name]], event_time="time", online_enabled=False,
         time_travel_format="HUDI")
 
-
 def _write(fs, name, rows):
     if not rows:
         return 0
     frame = pd.DataFrame(rows)
     group = _feature_group(fs, name)
-    try:
-        insert_checked(group, frame, name)
-    except Exception as exc:
-        print(f"{name}: insert failed once ({type(exc).__name__}); retrying in 60 seconds")
-        time.sleep(60)
+    for attempt in (1, 2):
         try:
-            insert_checked(group, frame, name)
-        except RuntimeError as again:
-            if "already running" not in str(again):
+            insert_checked(group, frame, name, wait=False)
+            break
+        except RuntimeError as exc:
+            if "already running" not in str(exc):
                 raise
             print(f"{name}: an earlier job is still running and will store the rows")
+            break
+        except Exception as exc:
+            if attempt == 2:
+                raise
+            print(f"{name}: insert failed once ({type(exc).__name__}); retrying in 30 seconds")
+            time.sleep(30)
     return len(frame)
 
 
