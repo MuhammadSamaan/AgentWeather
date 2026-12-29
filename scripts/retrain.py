@@ -11,7 +11,9 @@ from src.modeling.baseline import NAIVE_SOURCE
 from src.modeling.data import REGRESSION_TARGETS, feature_columns, load_features
 from src.modeling.final_models import fit_bundle, predict_bundle
 from src.modeling.ml_models import DIRECTION_TARGET
-from src.monitoring.drift import check_data_drift, check_performance
+from src.monitoring.drift import (PSI_ALERT, RMSE_RATIO_LIMIT, check_data_drift, check_performance)
+from src.store.agent_logs import flush, record_drift
+
 
 HOLDOUT_DAYS = 7
 GAP = pd.Timedelta(hours=24)
@@ -62,26 +64,38 @@ def holdout_check(df, features):
     return passed, metrics
 
 
+def log_drift(data, perf, action):
+    for feature, score in data["psi"].items():
+        record_drift(feature, "data", score, PSI_ALERT, feature in data["flagged"], action)
+    if perf["status"] == "evaluated":
+        record_drift("us_aqi", "model", perf["ratio"], RMSE_RATIO_LIMIT, perf["drift"], action)
+
+
 def main(force):
     df = load_features(refresh=True)
     features = feature_columns(df)
     current = load_bundle()
 
     age_days = (df["time"].max() - pd.Timestamp(current["trained_until"])).days
-    drift_data = check_data_drift(df)["drift"]
-    drift_perf = check_performance(df, current)["drift"]
+    data = check_data_drift(df)
+    perf = check_performance(df, current)
+    drift_data, drift_perf = data["drift"], perf["drift"]
     reasons = [name for name, hit in (("forced", force),
                                       ("data drift", drift_data and age_days >= MIN_AGE_DAYS),
                                       ("performance drift", drift_perf and age_days >= MIN_AGE_DAYS),
                                       (f"model is {age_days} days old", age_days >= MAX_AGE_DAYS)) if hit]
     if not reasons:
         print(f"No retraining needed (model age {age_days} days, no drift).")
+        log_drift(data, perf, "none")
+        flush()
         return
     print("Retraining because:", ", ".join(reasons))
 
     passed, metrics = holdout_check(df, features)
     if not passed:
         print("Candidate NOT promoted; the current model stays in use.")
+        log_drift(data, perf, "candidate_rejected")
+        flush()
         return
 
     print("Training the final candidate on all data ...")
@@ -91,6 +105,8 @@ def main(force):
     version = register(metrics, description=f"Retrained ({', '.join(reasons)}); trained until "
                                             f"{bundle['trained_until']}.")
     print(f"Promoted: registered 'agentweather_bundle' version {version}")
+    log_drift(data, perf, f"retrained_v{version}")
+    flush()
 
 
 if __name__ == "__main__":

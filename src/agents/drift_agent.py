@@ -1,7 +1,9 @@
 from src.agents.forecast_tool import load_bundle
 from src.agents.state import log_entry
 from src.modeling.data import load_features
-from src.monitoring.drift import check_data_drift, check_performance
+from src.monitoring.drift import (PSI_ALERT, RMSE_RATIO_LIMIT, check_data_drift,
+                                  check_performance)
+from src.store.agent_logs import record_drift
 
 
 def drift_agent(state):
@@ -14,6 +16,12 @@ def drift_agent(state):
                 "log": [log_entry("drift", f"Drift check failed: {type(exc).__name__}: {exc}", "error")]}
 
     retrain = data["drift"] or perf["drift"]
+    action = "retrain_requested" if retrain else "none"
+    for feature, score in data["psi"].items():
+        record_drift(feature, "data", score, PSI_ALERT, feature in data["flagged"], action)
+    if perf["status"] == "evaluated":
+        record_drift("us_aqi", "model", perf["ratio"], RMSE_RATIO_LIMIT, perf["drift"], action)
+
     logs = [log_entry("drift", f"Data drift: {'YES' if data['drift'] else 'no'} "
                                f"(shifted features: {data['flagged'] or 'none'})")]
     if perf["status"] == "insufficient_data":

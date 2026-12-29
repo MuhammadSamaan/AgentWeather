@@ -1,10 +1,12 @@
 import json
 import os
+import time
 
 import requests
 from dotenv import load_dotenv
 
 from src.agents.state import log_entry
+from src.store.agent_logs import elapsed_ms, record_llm_call
 
 load_dotenv()
 
@@ -73,14 +75,17 @@ def template_report(facts):
         text += " Alerts: " + " ".join(facts["alerts"])
     return text
 
-
 def llm_report(facts):
+    prompt = SYSTEM_PROMPT + "\n\n" + json.dumps(facts)
     key = os.environ.get("GROQ_API_KEY")
     if not key:
+        record_llm_call("report", "none", prompt, "failed", 0,
+                        error="GROQ_API_KEY is not set", fallback="template")
         raise RuntimeError("GROQ_API_KEY is not set")
     models = [os.environ["GROQ_MODEL"]] if os.environ.get("GROQ_MODEL") else DEFAULT_MODELS
     last_error = None
-    for model in models:
+    for index, model in enumerate(models):
+        started = time.perf_counter()
         try:
             response = requests.post(
                 GROQ_URL, timeout=60,
@@ -93,10 +98,14 @@ def llm_report(facts):
             text = (response.json()["choices"][0]["message"].get("content") or "").strip()
             if not text:
                 raise ValueError("empty response")
+            record_llm_call("report", model, prompt, "ok", elapsed_ms(started), response=text)
             return text, model
-        except Exception as exc:  # try the next model
+        except Exception as exc:
             detail = getattr(getattr(exc, "response", None), "text", "")[:150]
             last_error = RuntimeError(f"{model}: {type(exc).__name__} {detail}".strip())
+            fallback = "next_model" if index < len(models) - 1 else "template"
+            record_llm_call("report", model, prompt, "failed", elapsed_ms(started),
+                            error=str(last_error), fallback=fallback)
     raise last_error
 
 
