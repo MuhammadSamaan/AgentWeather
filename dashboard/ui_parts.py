@@ -1,9 +1,12 @@
 import html
 import math
+from pathlib import Path
 
 import altair as alt
 import pandas as pd
 import streamlit as st
+
+from src.config import PRETTY_NAMES
 
 LABEL = "#9CA3AF"
 AQI_BANDS = [(0, 50, "#2ECC71"), (50, 100, "#D4AC0D"), (100, 150, "#E67E22"),
@@ -245,3 +248,91 @@ def render_overview(package, raw):
                 unsafe_allow_html=True)
     st.caption(f"Written by: {package['report_source']}  |  "
                f"Model trained until: {package['trained_until'][:16]} UTC")
+
+
+EDA_CHARTS = [
+    ("01_timeseries_overview.png", "Every variable over time",
+     "Hourly values from October 2022 until today."),
+    ("02_daily_cycle.png", "A typical day", "Average value for each hour of the day."),
+    ("03_monthly_pattern.png", "A typical year", "Average value for each month."),
+    ("04_distributions.png", "How the values are spread", "How often each value occurs."),
+    ("05_correlation.png", "How the variables move together",
+     "Values close to +1 or -1 mean a strong relationship."),
+    ("06_wind_rose.png", "Wind direction and strength",
+     "Which directions the wind blows from, and how strongly."),
+    ("07_autocorrelation.png", "Does tomorrow repeat today?",
+     "How similar a value is to the same value 24 hours earlier. Temperature and UV come back "
+     "to about 0.95, AQI much less, which is why the model helps most for AQI."),
+]
+
+
+def _centered(text, size="1rem", weight=600, opacity=1.0):
+    st.markdown(f"<div style='text-align:center;font-size:{size};font-weight:{weight};"
+                f"opacity:{opacity};margin:0.5rem 0'>{html.escape(text)}</div>",
+                unsafe_allow_html=True)
+
+
+def render_eda(folder="reports/eda"):
+    _centered("What the data looks like before any modelling", "1.3rem", 700)
+    _centered("Hourly weather and air-quality observations for Karachi.", "0.9rem", 400, 0.7)
+    for filename, title, caption in EDA_CHARTS:
+        path = Path(folder) / filename
+        if not path.exists():
+            continue
+        _centered(title, "1.05rem", 600)
+        _, middle, _ = st.columns([1, 6, 1])
+        with middle:
+            st.image(str(path), width="stretch")
+        _centered(caption, "0.85rem", 400, 0.65)
+
+
+def _local(frame, column="time"):
+    return frame[column].dt.tz_convert("Asia/Karachi").dt.strftime("%d %b, %H:%M")
+
+
+def render_agent_panels(calls, failures, drift):
+    st.markdown("**LLM calls**")
+    if calls is None or calls.empty:
+        st.info("No LLM calls stored yet.")
+    else:
+        done = int((calls["status"] == "ok").sum())
+        cols = st.columns(4)
+        cols[0].metric("Calls stored", len(calls))
+        cols[1].metric("Succeeded", f"{done / len(calls):.0%}")
+        cols[2].metric("Failed", len(calls) - done)
+        cols[3].metric("Median response time", f"{calls['latency_ms'].median() / 1000:.1f} s")
+        view = pd.DataFrame({"Time (Karachi)": _local(calls), "Agent": calls["agent"].str.capitalize(),
+                             "Model": calls["model"], "Status": calls["status"].str.capitalize(),
+                             "Response time (s)": (calls["latency_ms"] / 1000).round(1)})
+        st.dataframe(view, hide_index=True, width="stretch")
+
+    st.markdown("**Failed agent calls**")
+    if failures is None or failures.empty:
+        st.success("No failed LLM calls have been recorded.")
+    else:
+        view = pd.DataFrame({"Time (Karachi)": _local(failures), "Agent": failures["agent"].str.capitalize(),
+                             "Model": failures["model"], "Error": failures["error"],
+                             "Fallback used": failures["fallback"].str.replace("_", " ")})
+        st.dataframe(view, hide_index=True, width="stretch")
+
+    st.markdown("**Drift checks**")
+    if drift is None or drift.empty:
+        st.info("No drift checks stored yet.")
+    else:
+        flagged = drift[drift["drifted"].astype(bool)]
+        cols = st.columns(3)
+        cols[0].metric("Checks stored", drift["time"].nunique())
+        cols[1].metric("Drift events", len(flagged))
+        cols[2].metric("Last check", _local(drift.head(1)).iloc[0])
+        if flagged.empty:
+            st.success("No drift events recorded.")
+        else:
+            view = pd.DataFrame({
+                "Time (Karachi)": _local(flagged),
+                "Type": flagged["drift_type"].str.capitalize(),
+                "Metric": flagged["metric"].map(PRETTY_NAMES).fillna(flagged["metric"]),
+                "Score": flagged["score"].round(2), "Threshold": flagged["threshold"].round(2),
+                "Action taken": flagged["action"].str.replace("_", " ").str.capitalize()})
+            st.dataframe(view, hide_index=True, width="stretch")
+        st.caption("Data drift uses PSI (a score of 0.25 or more is a significant shift). Model "
+                   "drift compares the recent AQI error with the error on the test period.")

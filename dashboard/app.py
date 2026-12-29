@@ -22,7 +22,8 @@ from src.agents.forecast_tool import (get_latest_forecast, load_bundle, load_mod
 from src.agents.report_agent import report_agent
 from src.config import PRETTY_NAMES
 from src.labels import METRIC_COLUMNS, MODEL_NAMES
-from ui_parts import render_overview
+from src.store.agent_logs import CALL_LOG, DRIFT_LOG, FAILURE_LOG, read_table
+from ui_parts import render_agent_panels, render_eda, render_overview
 
 LOCAL_TZ = "Asia/Karachi"
 st.set_page_config(page_title="AgentWeather Karachi", page_icon="🌤️", layout="wide")
@@ -76,6 +77,12 @@ def get_pairs():
         return compare_with_actuals(read_log(), get_raw())
     except Exception:
         return None
+
+
+@st.cache_data(ttl=900)
+def get_agent_table(name):
+    return read_table(name)
+    
 
 LABEL = "#9CA3AF"  # neutral grey, readable on both light and dark themes
 
@@ -145,9 +152,10 @@ if st.button("Refresh data"):
     st.cache_data.clear()
     st.rerun()
 
-tab_history, tab_quality, tab_explain, tab_agents, tab_check, tab_status = st.tabs(
-    ["Last 7 days", "Model quality", "Explainability", "Agents and drift",
-     "Forecast vs actual", "Model status"])
+tab_history, tab_eda, tab_quality, tab_explain, tab_agents, tab_check, tab_status = st.tabs(
+    ["Last 7 days", "Data exploration", "Model quality", "Explainability",
+     "Agents and drift", "Forecast vs actual", "Model status"])
+
 
 with tab_history:
     raw = get_raw().copy()
@@ -159,6 +167,9 @@ with tab_history:
                            ("Wind speed (km/h)", ["wind_speed_10m"])]:
         st.markdown(f"**{title}**")
         st.altair_chart(line_chart(recent[columns].rename(columns=PRETTY_NAMES)), width="stretch")
+
+with tab_eda:
+    render_eda()
 
 with tab_quality:
     st.write("Test results on 2026 data the model never saw during training, compared with the "
@@ -205,8 +216,10 @@ with tab_explain:
                  "Green pushes AQI up, red pushes it down.", "0.85rem", 400, 0.65)
 
 with tab_agents:
-    st.markdown("**Agent log**")
+    st.markdown("**Agent log (latest run)**")
     st.dataframe(pretty_log(package["log"]), hide_index=True)
+    render_agent_panels(get_agent_table(CALL_LOG), get_agent_table(FAILURE_LOG),
+                        get_agent_table(DRIFT_LOG))
     st.markdown("**Drift agent**")
     if st.button("Run drift check (about a minute)"):
         with st.spinner("Comparing recent data and accuracy with the training period ..."):
@@ -214,6 +227,7 @@ with tab_agents:
         st.write("Retraining recommended:", (result.get("drift") or {}).get("retrain"))
         st.json((result.get("drift") or {}).get("data", {}).get("psi", {}))
         st.dataframe(pretty_log(result["log"]), hide_index=True)
+        
 
 with tab_status:
     info = get_model_info()
