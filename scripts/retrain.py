@@ -18,9 +18,10 @@ from src.store.agent_logs import flush, record_drift
 HOLDOUT_DAYS = 7
 GAP = pd.Timedelta(hours=24)
 MAX_AGE_DAYS = 7
-MIN_AGE_DAYS = 1        # drift alone triggers retraining only for models at least this old
-MIN_WINS = 5            # metrics (out of 7) where the candidate must beat naive
-MAX_AQI_NAIVE_RATIO = 0.9  # holdout AQI RMSE must be at most this fraction of the naive RMSE
+MIN_AGE_DAYS = 1
+MIN_WINS = 5
+MAX_AQI_NAIVE_RATIO = 0.9
+MIN_COMPARE_ROWS = 48
 BUNDLE_PATH = Path("models/weather_bundle.joblib")
 REFERENCE_CSV = "reports/metrics_test.csv"
 
@@ -34,7 +35,25 @@ def rmse(target, actual, pred):
     return float(np.sqrt((err ** 2).mean()))
 
 
-def holdout_check(df, features):
+def compare_with_current(holdout, candidate_pred, current):
+    fresh_from = pd.Timestamp(current["trained_until"]) + GAP
+    rows = holdout["time"] > fresh_from
+    if rows.sum() < MIN_COMPARE_ROWS:
+        print(f"Comparison with the current model skipped: only {int(rows.sum())} unseen hours "
+              f"(need {MIN_COMPARE_ROWS}).")
+        return True, None
+    fresh = holdout[rows]
+    current_pred = predict_bundle(current, fresh)
+    actual = fresh["target_us_aqi"]
+    candidate_rmse = rmse("target_us_aqi", actual, candidate_pred["target_us_aqi"][rows.to_numpy()])
+    current_rmse = rmse("target_us_aqi", actual, current_pred["target_us_aqi"])
+    better = candidate_rmse <= current_rmse
+    print(f"AQI RMSE on {len(fresh)} unseen hours: candidate {candidate_rmse:.3f} | "
+          f"current {current_rmse:.3f} -> {'candidate is not worse' if better else 'current is better'}")
+    return better, round(candidate_rmse / current_rmse, 3)
+
+
+def holdout_check(df, features, current):
     holdout_start = df["time"].max() - pd.Timedelta(days=HOLDOUT_DAYS)
     train = df[df["time"] <= holdout_start - GAP]
     holdout = df[df["time"] > holdout_start].dropna(subset=["target_us_aqi"])
@@ -57,11 +76,15 @@ def holdout_check(df, features):
     metrics["holdout_wins_vs_naive"] = float(wins)
     metrics["holdout_aqi_ratio"] = round(ratio, 3)
     metrics["holdout_aqi_naive_ratio"] = round(naive_ratio, 3)
-    passed = wins >= MIN_WINS and naive_ratio <= MAX_AQI_NAIVE_RATIO
+    beats_naive = wins >= MIN_WINS and naive_ratio <= MAX_AQI_NAIVE_RATIO
     print(f"Wins vs naive: {wins}/{len(REGRESSION_TARGETS)} | AQI error vs naive "
           f"{naive_ratio:.2f} (limit {MAX_AQI_NAIVE_RATIO}) | vs reference {ratio:.2f} (info) "
-          f"-> {'PASSED' if passed else 'FAILED'}")
-    return passed, metrics
+          f"-> {'PASSED' if beats_naive else 'FAILED'}")
+
+    not_worse, vs_current = compare_with_current(holdout, pred, current)
+    if vs_current is not None:
+        metrics["holdout_aqi_vs_current"] = vs_current
+    return beats_naive and not_worse, metrics
 
 
 def log_drift(data, perf, action):
@@ -91,7 +114,7 @@ def main(force):
         return
     print("Retraining because:", ", ".join(reasons))
 
-    passed, metrics = holdout_check(df, features)
+    passed, metrics = holdout_check(df, features, current)
     if not passed:
         print("Candidate NOT promoted; the current model stays in use.")
         log_drift(data, perf, "candidate_rejected")
