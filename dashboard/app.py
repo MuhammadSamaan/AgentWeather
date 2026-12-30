@@ -23,7 +23,7 @@ from src.agents.report_agent import report_agent
 from src.config import PRETTY_NAMES
 from src.labels import METRIC_COLUMNS, MODEL_NAMES
 from src.store.agent_logs import CALL_LOG, DRIFT_LOG, FAILURE_LOG, read_table
-from ui_parts import render_agent_panels, render_eda, render_families, render_overview
+from ui_parts import (render_agent_panels, render_alert_table, render_eda, render_families, render_overview)
 
 LOCAL_TZ = "Asia/Karachi"
 st.set_page_config(page_title="AgentWeather Karachi", page_icon="🌤️", layout="wide")
@@ -218,6 +218,7 @@ with tab_explain:
                  "Green pushes AQI up, red pushes it down.", "0.85rem", 400, 0.65)
 
 with tab_agents:
+    render_alert_table(package["alerts"])
     st.markdown("**Agent log (latest run)**")
     st.dataframe(pretty_log(package["log"]), hide_index=True)
     render_agent_panels(get_agent_table(CALL_LOG), get_agent_table(FAILURE_LOG),

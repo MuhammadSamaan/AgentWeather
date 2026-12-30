@@ -191,7 +191,9 @@ def render_overview(package, raw):
         f'AQI {f["aqi"]:.0f}</div></div>', unsafe_allow_html=True)
 
     for alert in package["alerts"]:
-        {"critical": st.error, "warning": st.warning}.get(alert["severity"], st.info)(alert["message"])
+        render_alert(alert)
+
+
     if not package["alerts"]:
         st.success("No alerts: conditions are expected to be normal.")
 
@@ -374,3 +376,41 @@ def render_families(path="reports/model_families.csv"):
         st.dataframe(full, hide_index=True)
     st.caption("Evaluated at every sixth hour of 2026. SARIMAX and the LSTM were run as local "
                "experiments, the deployed models are the best of the others.")
+
+
+AUDIENCE_LABELS = {
+    "general_public": "General public",
+    "sensitive_groups": "Sensitive groups",
+    "outdoor_workers": "Outdoor workers",
+}
+ALERT_TITLES = {
+    "air_quality": "Air quality", "heat": "Heat", "cold": "Cold", "humid_heat": "Humid heat",
+    "dry_air": "Dry air", "uv": "UV index", "wind": "Wind", "rain": "Rain",
+}
+
+
+def render_alert(alert):
+    {"critical": st.error, "warning": st.warning}.get(alert["severity"], st.info)(alert["message"])
+    audiences = alert.get("audiences")
+    if audiences:
+        with st.expander("What this means for each group"):
+            for key, label in AUDIENCE_LABELS.items():
+                if key in audiences:
+                    item = audiences[key]
+                    st.markdown(f"**{label}** ({item['severity']}): {item['advice']}")
+
+
+def render_alert_table(alerts):
+    st.markdown("**Current alerts by group**")
+    rows = []
+    for alert in alerts:
+        for key, label in AUDIENCE_LABELS.items():
+            item = alert.get("audiences", {}).get(key)
+            if item:
+                rows.append({"Alert": ALERT_TITLES.get(alert["type"], alert["type"]),
+                             "Group": label, "Level": item["severity"].capitalize(),
+                             "What to do": item["advice"]})
+    if rows:
+        st.dataframe(pd.DataFrame(rows), hide_index=True)
+    else:
+        st.caption("No alerts for any group right now.")
