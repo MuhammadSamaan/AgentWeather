@@ -2,14 +2,13 @@ import os
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # make `src` importable
-sys.path.insert(0, str(Path(__file__).resolve().parent))  # make `ui_parts` importable
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import pandas as pd
 import streamlit as st
-import altair as alt
 
-try:  # on Streamlit Cloud the keys come from st.secrets; locally from .env
+try:
     for _key in ("HOPSWORKS_API_KEY", "HOPSWORKS_PROJECT", "HOPSWORKS_HOST", "GROQ_API_KEY"):
         if _key in st.secrets:
             os.environ[_key] = str(st.secrets[_key])
@@ -20,13 +19,16 @@ from src.agents.alert_agent import alert_agent
 from src.agents.drift_agent import drift_agent
 from src.agents.forecast_tool import (get_latest_forecast, load_bundle, load_model_info, load_recent_raw)
 from src.agents.report_agent import report_agent
-from src.config import PRETTY_NAMES
-from src.labels import METRIC_COLUMNS, MODEL_NAMES
 from src.store.agent_logs import CALL_LOG, DRIFT_LOG, FAILURE_LOG, read_table
-from ui_parts import (render_agent_panels, render_alert_table, render_eda, render_families, render_overview)
+from theme import css, set_theme
+from ui_parts import (AUDIENCES, freshness, render_agents, render_alerts_page, render_check, render_eda,
+                      render_explain, render_overview, render_quality, render_recent, render_status)
 
-LOCAL_TZ = "Asia/Karachi"
-st.set_page_config(page_title="AgentWeather Karachi", page_icon="🌤️", layout="wide")
+st.set_page_config(page_title="AgentWeather Karachi", page_icon="🌤️", layout="wide",
+                   initial_sidebar_state="auto")
+
+PAGES = ["Overview", "Last 7 days", "Alerts and report", "Data exploration", "Model quality",
+         "Explainability", "Forecast vs actual", "Agents and drift", "Model status"]
 
 
 @st.cache_resource(ttl=6 * 3600)
@@ -65,10 +67,10 @@ def get_log_summary():
         log = read_log()
         if log.empty:
             return {"count": 0}
-        return {"count": len(log), "first": log["issued_from"].min(),
-                "last": log["issued_from"].max()}
+        return {"count": len(log), "first": log["issued_from"].min(), "last": log["issued_from"].max()}
     except Exception:
         return None
+
 
 @st.cache_data(ttl=1800)
 def get_pairs():
@@ -82,206 +84,66 @@ def get_pairs():
 @st.cache_data(ttl=900)
 def get_agent_table(name):
     return read_table(name)
-    
-
-LABEL = "#9CA3AF"  # neutral grey, readable on both light and dark themes
 
 
-def centered(text, size="1.05rem", weight=600, opacity=1.0):
-    st.markdown(f"<div style='text-align:center;font-size:{size};font-weight:{weight};"
-                f"opacity:{opacity};margin:0.35rem 0'>{text}</div>", unsafe_allow_html=True)
+def sidebar(package):
+    with st.sidebar:
+        st.markdown('<div class="aw-brand"><div class="aw-logo">AW</div><div>'
+                    '<div class="aw-brand-name">AgentWeather</div>'
+                    '<div class="aw-brand-sub">Karachi · 24 h outlook</div></div></div>',
+                    unsafe_allow_html=True)
+        page = st.radio("Page", PAGES, key="page", label_visibility="collapsed")
 
+        st.markdown('<div class="aw-side-label">View as</div>', unsafe_allow_html=True)
+        audience = AUDIENCES[st.radio("Group", list(AUDIENCES), key="group", label_visibility="collapsed")]
+        st.markdown('<div class="aw-note">Changes the risk level, alerts and advice.</div>', unsafe_allow_html=True)
 
-def line_chart(frame):
-    long = frame.reset_index().melt(frame.index.name or "index", var_name="series", value_name="value")
-    time_col = long.columns[0]
-    many = frame.shape[1] > 1
-    chart = alt.Chart(long).mark_line().encode(
-        x=alt.X(f"{time_col}:T", title=None,
-                axis=alt.Axis(format="%d %b", labelAngle=0, tickCount=7)),
-        y=alt.Y("value:Q", title=None, scale=alt.Scale(zero=False)),
-        color=alt.Color("series:N", scale=alt.Scale(range=["#0EA5E9", "#F97316"]),
-                        legend=alt.Legend(orient="bottom", title=None) if many else None))
-    return chart.properties(height=260)
+        st.markdown('<div class="aw-side-label">Appearance</div>', unsafe_allow_html=True)
+        st.radio("Theme", ["Dark", "Light"], key="theme", horizontal=True, label_visibility="collapsed")
 
+        if st.button("Refresh data", width="stretch"):
+            st.cache_data.clear()
+            st.rerun()
 
-def pretty_log(rows):
-    log = pd.DataFrame(rows)
-    log["time"] = (pd.to_datetime(log["time"], utc=True)
-                   .dt.tz_convert(LOCAL_TZ).dt.strftime("%d %b, %H:%M:%S"))
-    log["agent"] = log["agent"].str.capitalize()
-    log["level"] = log["level"].str.capitalize()
-    return log[["time", "agent", "level", "message"]].rename(columns={
-        "time": "Time (Karachi)", "agent": "Agent", "level": "Level", "message": "Message"})
-
-
-def importance_chart(series):
-    data = pd.DataFrame({"feature": series.index, "value": series.values})
-    base = alt.Chart(data).encode(
-        y=alt.Y("feature:N", sort=None, title=None,
-                axis=alt.Axis(labelLimit=400, labelFontSize=12)),
-        x=alt.X("value:Q", title="Average effect on predicted AQI", axis=alt.Axis(grid=False),
-                scale=alt.Scale(domain=[0, series.max() * 1.15])))
-    bars = base.mark_bar(color="#0EA5E9")
-    labels = base.mark_text(align="left", dx=4, fontSize=12, color=LABEL).encode(
-        text=alt.Text("value:Q", format=".1f"))
-    return (bars + labels).properties(height=30 * len(series) + 40)
-
-
-def lime_chart(table):
-    low = min(table["weight"].min(), 0)
-    span = table["weight"].max() - low
-    base = alt.Chart(table).encode(
-        y=alt.Y("rule:N", sort=None, title=None,
-                axis=alt.Axis(labelLimit=400, labelFontSize=12)),
-        x=alt.X("weight:Q", title="Effect on predicted AQI", axis=alt.Axis(grid=False),
-                scale=alt.Scale(domain=[low - 0.12 * span, table["weight"].max() + 0.12 * span])))
-    bars = base.mark_bar().encode(color=alt.condition(
-        alt.datum.weight > 0, alt.value("#22C55E"), alt.value("#EF4444")))
-    up = base.mark_text(align="left", dx=4, fontSize=12, color=LABEL).encode(
-        text=alt.Text("weight:Q", format="+.1f")).transform_filter(alt.datum.weight > 0)
-    down = base.mark_text(align="right", dx=-4, fontSize=12, color=LABEL).encode(
-        text=alt.Text("weight:Q", format="+.1f")).transform_filter(alt.datum.weight <= 0)
-    return (bars + up + down).properties(height=34 * len(table) + 40)
+        info = get_model_info()
+        issued = pd.Timestamp(package["forecast"]["issued_from_local"][:16])
+        dot, fresh = freshness(issued)
+        trained = pd.to_datetime(package["trained_until"], utc=True)
+        st.markdown(
+            '<div class="aw-side-card">'
+            f'<span class="aw-dot" style="background:{dot}"></span> <b>{fresh}</b><br>'
+            f'Model {"v" + str(info["version"]) if info else "n/a"}, trained until {trained:%d %b %Y}'
+            '</div>', unsafe_allow_html=True)
+    return page, audience
 
 
 package = get_package()
-render_overview(package, get_raw())
+if "theme" not in st.session_state:
+    st.session_state["theme"] = "Dark"
+set_theme(st.session_state["theme"])
+st.markdown(f"<style>{css()}</style>", unsafe_allow_html=True)
+page, audience = sidebar(package)
 
-if st.button("Refresh data"):
-    st.cache_data.clear()
-    st.rerun()
-
-tab_history, tab_eda, tab_quality, tab_explain, tab_agents, tab_check, tab_status = st.tabs(
-    ["Last 7 days", "Data exploration", "Model quality", "Explainability",
-     "Agents and drift", "Forecast vs actual", "Model status"])
-
-
-with tab_history:
-    raw = get_raw().copy()
-    raw["time"] = raw["time"].dt.tz_convert(LOCAL_TZ).dt.tz_localize(None)
-    recent = raw[raw["time"] >= raw["time"].max() - pd.Timedelta(days=7)].set_index("time")
-    for title, columns in [("US AQI and PM2.5", ["us_aqi", "pm2_5"]),
-                           ("Temperature (°C)", ["temperature_2m"]),
-                           ("Humidity (%)", ["relative_humidity_2m"]),
-                           ("Wind speed (km/h)", ["wind_speed_10m"])]:
-        st.markdown(f"**{title}**")
-        st.altair_chart(line_chart(recent[columns].rename(columns=PRETTY_NAMES)), width="stretch")
-
-with tab_eda:
+raw = get_raw()
+if page == "Overview":
+    render_overview(package, raw, audience)
+elif page == "Last 7 days":
+    render_recent(raw)
+elif page == "Alerts and report":
+    render_alerts_page(package, audience)
+elif page == "Data exploration":
     render_eda()
+elif page == "Model quality":
+    render_quality()
+elif page == "Explainability":
+    render_explain()
+elif page == "Forecast vs actual":
+    render_check(get_pairs())
+elif page == "Agents and drift":
+    render_agents(package, get_agent_table(CALL_LOG), get_agent_table(FAILURE_LOG),
+                  get_agent_table(DRIFT_LOG), drift_agent)
+else:
+    render_status(get_model_info(), package, get_log_summary())
 
-with tab_quality:
-    st.write("Test results on 2026 data the model never saw during training, compared with the "
-             "naive baseline (\"same value as 24 hours ago\").")
-    metrics = pd.read_csv("reports/metrics_test.csv")
-    table = metrics[["target", "model", "rmse", "naive_rmse", "rmse_gain_pct", "mae", "r2"]].copy()
-    table["target"] = table["target"].str.replace("target_", "", regex=False).map(PRETTY_NAMES)
-    table["model"] = table["model"].map(MODEL_NAMES).fillna(table["model"])
-    table = table.rename(columns=METRIC_COLUMNS).round(2)
-    number_cols = ["RMSE", "Naive RMSE", "Better than naive (%)", "MAE", "R²"]
-    st.dataframe(table, hide_index=True, column_config={
-        c: st.column_config.NumberColumn(c, format="%.2f") for c in number_cols})
-    st.caption("R² is not reported for wind direction because it is a circular angle. "
-               "Rainfall in mm has no real skill (R² below zero), so the rain yes/no model "
-               "below is the useful one for rain.")
-
-    st.write("Rain (yes/no) on the same test window:")
-    rain = pd.read_csv("reports/rain_test.csv")
-    rain["model"] = rain["model"].replace({"ridge": "Logistic regression"})
-    rain = rain.rename(columns={
-        "model": "Model", "threshold": "Decision threshold", "base_rate": "How often it rains",
-        "pr_auc": "PR-AUC", "roc_auc": "ROC-AUC", "brier": "Brier score",
-        "precision": "Precision", "recall": "Recall",
-        "naive_precision": "Naive precision", "naive_recall": "Naive recall"})
-    st.dataframe(rain, hide_index=True, column_config={
-        c: st.column_config.NumberColumn(c, format="%.3f") for c in rain.columns if c != "Model"})
-    
-    render_families()
-
-with tab_explain:
-    centered("What drives the AQI forecast", "1.4rem", 700)
-    centered("Left: which inputs matter most overall. Right: why the latest forecast "
-             "came out as it did.", "0.9rem", 400, 0.7)
-    left, right = st.columns(2, gap="large")
-    with left:
-        centered("Overall importance (SHAP)")
-        shap_top = pd.read_csv("reports/explain/shap_aqi_top20.csv", index_col=0)["mean_abs_shap"].head(12)
-        st.altair_chart(importance_chart(shap_top), width="stretch")
-        centered("Average effect of each input on the AQI forecast, tested on 2026 data.",
-                 "0.85rem", 400, 0.65)
-    with right:
-        lime = pd.read_csv("reports/explain/lime_aqi_latest.csv")
-        centered("This forecast explained (LIME)")
-        st.altair_chart(lime_chart(lime), width="stretch")
-        centered(f"Forecast made from data up to {lime['row_time'].iloc[0]} UTC. "
-                 "Green pushes AQI up, red pushes it down.", "0.85rem", 400, 0.65)
-
-with tab_agents:
-    render_alert_table(package["alerts"])
-    st.markdown("**Agent log (latest run)**")
-    st.dataframe(pretty_log(package["log"]), hide_index=True)
-    render_agent_panels(get_agent_table(CALL_LOG), get_agent_table(FAILURE_LOG),
-                        get_agent_table(DRIFT_LOG))
-    st.markdown("**Drift agent**")
-    if st.button("Run drift check (about a minute)"):
-        with st.spinner("Comparing recent data and accuracy with the training period ..."):
-            result = drift_agent({})
-        st.write("Retraining recommended:", (result.get("drift") or {}).get("retrain"))
-        st.json((result.get("drift") or {}).get("data", {}).get("psi", {}))
-        st.dataframe(pretty_log(result["log"]), hide_index=True)
-
-
-with tab_status:
-    info = get_model_info()
-    trained = pd.to_datetime(package["trained_until"], utc=True)
-    age_days = (pd.Timestamp.now(tz="UTC") - trained).days
-
-    cols = st.columns(4)
-    cols[0].metric("Model version", f"v{info['version']}" if info else "n/a")
-    cols[1].metric("Trained on data until", trained.strftime("%d %b %Y"))
-    cols[2].metric("Age of training data", f"{age_days} day{'s' if age_days != 1 else ''}")
-    cols[3].metric("Versions in registry", info["n_versions"] if info else "n/a")
-    if info and info["registered"]:
-        st.caption(f"Latest version registered at: {info['registered'][:19]} UTC")
-
-    st.markdown("**Forecast log**")
-    summary = get_log_summary()
-    if summary is None:
-        st.info("Forecast log is not reachable right now.")
-    elif summary["count"] == 0:
-        st.info("No forecasts logged yet.")
-    else:
-        st.write(f"{summary['count']} forecasts stored "
-                 f"(from {summary['first']:%d %b %H:%M} to {summary['last']:%d %b %H:%M} UTC). "
-                 "They are compared with real observations once the forecast time has passed.")
-
-    st.markdown("**Automation**")
-    st.markdown(
-        "- **Scheduled (every few hours):** fetch new data, update the feature store, log the 24 h forecast.\n"
-        "- **Daily check:** the drift agent compares recent data with the training period "
-        "and the model's accuracy with its test score.\n"
-        "- **Retraining triggers:** drift detected, or the model is 7 days old.\n"
-        "- **Safety gate:** a new model is trained without the last 7 days and must beat the "
-        "naive baseline on those days before it replaces the current one.")
-
-with tab_check:
-    pairs = get_pairs()
-    if pairs is None or pairs.empty:
-        st.info("No logged forecast has reached its target hour yet. Check back in a few hours.")
-    else:
-        st.write(f"{len(pairs)} logged forecasts compared with what actually happened "
-                 "(naive = the value observed 24 hours earlier).")
-        mae_model = (pairs["aqi_pred"] - pairs["aqi_actual"]).abs().mean()
-        mae_naive = (pairs["aqi_naive"] - pairs["aqi_actual"]).abs().mean()
-        cols = st.columns(3)
-        cols[0].metric("Forecasts compared", len(pairs))
-        cols[1].metric("AQI error, model (MAE)", f"{mae_model:.1f}")
-        cols[2].metric("AQI error, naive (MAE)", f"{mae_naive:.1f}")
-
-        view = pairs.copy()
-        view["time"] = view["forecast_for"].dt.tz_convert(LOCAL_TZ).dt.tz_localize(None)
-        view = view.set_index("time")
-        for title, name in [("US AQI", "aqi"), ("Temperature (°C)", "temperature_c")]:
-            st.markdown(f"**{title}: forecast vs actual**")
-            st.altair_chart(line_chart(view[[f"{name}_pred", f"{name}_actual"]].rename(columns={f"{name}_pred": "Forecast", f"{name}_actual": "Actual"})), width="stretch")
+st.markdown('<div class="aw-footer">AgentWeather · Data: Open-Meteo weather and air-quality models. '
+            'Forecasts are model estimates, not official weather warnings.</div>', unsafe_allow_html=True)
